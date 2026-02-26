@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chat API</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'DM Sans', system-ui, sans-serif;
+      background: #f5f0eb;
+      color: #2c2825;
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; }
+    h1 { margin: 0 0 0.25rem 0; font-size: 1.6rem; font-weight: 600; }
+    .sub { color: #6b6560; font-size: 0.95rem; margin-bottom: 1.5rem; }
+    .base-url { font-size: 0.85rem; color: #6b6560; background: #e8e4df; padding: 0.35rem 0.6rem; border-radius: 6px; margin-bottom: 1.5rem; word-break: break-all; }
+    section { margin-bottom: 2rem; }
+    section h2 { font-size: 1.1rem; font-weight: 600; margin: 0 0 0.75rem 0; color: #2c2825; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid #e5ddd5; vertical-align: top; }
+    th { font-weight: 500; color: #6b6560; }
+    .method { font-weight: 600; }
+    .method.get { color: #2d6a4f; }
+    .method.post { color: #c45c3e; }
+    .try-box { background: #fff; border: 1px solid #e5ddd5; border-radius: 10px; padding: 1rem; }
+    .try-row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.75rem; }
+    .try-row label { font-size: 0.9rem; }
+    .try-row input { padding: 0.4rem 0.6rem; border: 1px solid #e5ddd5; border-radius: 6px; font: inherit; width: 160px; }
+    .btn { padding: 0.45rem 0.9rem; border: none; border-radius: 6px; font: inherit; font-weight: 500; cursor: pointer; background: #c45c3e; color: #fff; }
+    .btn:hover { background: #a84d32; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .api-result { margin-top: 0.75rem; background: #2c2825; color: #e8e4df; padding: 0.75rem 1rem; border-radius: 8px; font-size: 0.85rem; overflow-x: auto; white-space: pre-wrap; word-break: break-word; min-height: 2.5rem; }
+    .api-result.empty { color: #6b6560; }
+    .api-result.err { color: #e8a598; }
+    .examples h3 { font-size: 0.95rem; margin: 1rem 0 0.4rem 0; }
+    .examples pre { background: #2c2825; color: #e8e4df; padding: 0.75rem 1rem; border-radius: 8px; font-size: 0.8rem; overflow-x: auto; margin: 0 0 0.5rem 0; white-space: pre-wrap; word-break: break-all; }
+    .examples p { font-size: 0.85rem; color: #6b6560; margin: 0 0 0.5rem 0; }
+    .note { font-size: 0.8rem; color: #6b6560; margin: 0.25rem 0 0 0; }
+    .cta { display: inline-block; margin-top: 1rem; padding: 0.6rem 1.25rem; background: #c45c3e; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 500; }
+    .cta:hover { background: #a84d32; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Chat API</h1>
+    <p class="sub">RESTful JSON API: create groups, join, send and list messages. Listing groups is public (no auth). For creating, joining and messaging you need the <code>X-User-Id</code> header (any username or token, max 255 chars).</p>
+    <div class="base-url" id="baseUrl">Base URL: …</div>
+
+    <section>
+      <h2>Endpoints</h2>
+      <table>
+        <thead><tr><th>Method</th><th>Path</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td class="method get">GET</td><td>/health</td><td>Health check (no auth)</td></tr>
+          <tr><td class="method post">POST</td><td>/groups</td><td>Create group. Body: <code>{"name": "…"}</code>. Needs <code>X-User-Id</code></td></tr>
+          <tr><td class="method get">GET</td><td>/groups</td><td>List all groups (no auth)</td></tr>
+          <tr><td class="method get">GET</td><td>/groups/{id}/join</td><td>Join a group (idempotent). Needs <code>X-User-Id</code></td></tr>
+          <tr><td class="method post">POST</td><td>/groups/{id}/join</td><td>Join a group (idempotent). Needs <code>X-User-Id</code></td></tr>
+          <tr>
+            <td class="method get">GET</td>
+            <td>/groups/{id}/messages</td>
+            <td>
+              List messages (must be member). Needs <code>X-User-Id</code><br>
+              <span class="note">Query params: <code>?limit=100&amp;offset=0</code> (max limit: 200)</span>
+            </td>
+          </tr>
+          <tr><td class="method post">POST</td><td>/groups/{id}/messages</td><td>Send message. Body: <code>{"body": "…"}</code>. Needs <code>X-User-Id</code></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="try-box">
+      <h2>Try it: list groups</h2>
+      <p style="font-size: 0.9rem; color: #6b6560; margin: 0 0 0.5rem 0;"><code>GET /groups</code> is public — no user name needed. Click the button to see all groups.</p>
+      <div class="try-row">
+        <button type="button" class="btn" id="tryGroupsBtn">List groups</button>
+      </div>
+      <div class="api-result empty" id="apiResult">Click "List groups" to see the response.</div>
+    </section>
+
+    <section class="examples">
+      <h2>Example requests (curl)</h2>
+      <p style="font-size:0.85rem;color:#6b6560;">Replace <code>{id}</code> with the actual group id returned from <code>POST /groups</code> or <code>GET /groups</code>.</p>
+
+      <h3>List groups (no auth)</h3>
+      <pre>curl -X GET "<span class="base"></span>/groups"</pre>
+
+      <h3>Create group</h3>
+      <pre>curl -X POST "<span class="base"></span>/groups" \
+  -H "X-User-Id: alice" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Devs"}'</pre>
+
+      <h3>Join group</h3>
+      <pre>curl -X POST "<span class="base"></span>/groups/{id}/join" \
+  -H "X-User-Id: bob"</pre>
+
+      <h3>Send message</h3>
+      <pre>curl -X POST "<span class="base"></span>/groups/{id}/messages" \
+  -H "X-User-Id: bob" \
+  -H "Content-Type: application/json" \
+  -d '{"body":"Hello!"}'</pre>
+
+      <h3>List messages (with pagination)</h3>
+      <pre>curl -X GET "<span class="base"></span>/groups/{id}/messages?limit=50&amp;offset=0" \
+  -H "X-User-Id: bob"</pre>
+    </section>
+
+    <p><a href="/chat" class="cta">Open Chat (web UI)</a></p>
+  </div>
+
+  <script>
+    const base = window.location.origin;
+    document.getElementById('baseUrl').textContent = 'Base URL: ' + base;
+    document.querySelectorAll('.examples .base').forEach(el => { el.textContent = base; });
+
+    const tryGroupsBtn = document.getElementById('tryGroupsBtn');
+    const apiResult    = document.getElementById('apiResult');
+
+    tryGroupsBtn.addEventListener('click', async () => {
+      apiResult.textContent = 'Loading…';
+      apiResult.classList.remove('err', 'empty');
+      try {
+        const r    = await fetch('/groups');
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          apiResult.textContent = r.status + ' ' + (data.error || r.statusText);
+          apiResult.classList.add('err');
+        } else {
+          apiResult.textContent = JSON.stringify(data, null, 2);
+        }
+        apiResult.classList.remove('empty');
+      } catch (e) {
+        apiResult.textContent = 'Error: ' + e.message;
+        apiResult.classList.add('err');
+      }
+    });
+  </script>
+</body>
+</html>

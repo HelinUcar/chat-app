@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f5f0eb;
+      --surface: #fff;
+      --border: #e5ddd5;
+      --text: #2c2825;
+      --muted: #6b6560;
+      --accent: #c45c3e;
+      --accent-hover: #a84d32;
+      --self: #2d4a3e;
+      --self-bg: #c5e0d4;
+      --other-bg: #e8e4df;
+    }
+    * { box-sizing: border-box; }
+    html, body { overflow-x: hidden; }
+    body {
+      margin: 0;
+      font-family: 'DM Sans', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 0.75rem 1.25rem;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    header h1 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+    .user-row { display: flex; align-items: center; gap: 0.5rem; }
+    .user-row input {
+      padding: 0.4rem 0.6rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font: inherit;
+      width: 160px;
+    }
+    .user-row input:focus { outline: none; border-color: var(--accent); }
+    .btn {
+      padding: 0.45rem 0.9rem;
+      border: none;
+      border-radius: 6px;
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+      background: var(--accent);
+      color: #fff;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    main {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .sidebar {
+      width: 260px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 0.75rem;
+    }
+    .sidebar h2 { margin: 0 0 0.5rem 0; font-size: 0.9rem; color: var(--muted); font-weight: 500; }
+    .create-group { display: flex; gap: 0.4rem; margin-bottom: 0.75rem; min-width: 0; }
+    .create-group input { flex: 1; min-width: 0; padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; font: inherit; }
+    .create-group .btn { flex-shrink: 0; }
+    .group-card {
+      padding: 0.65rem 0.85rem;
+      margin-bottom: 0.5rem;
+      background: var(--bg);
+      border-radius: 8px;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .group-card:hover { border-color: var(--border); }
+    .group-card.active { border-color: var(--accent); background: #fef8f6; }
+    .group-card .name { font-weight: 500; }
+    .group-card .meta { font-size: 0.8rem; color: var(--muted); }
+    .chat-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      min-width: 0;
+      background: var(--bg);
+      overflow: hidden;
+    }
+    .chat-placeholder {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      padding: 2rem;
+      text-align: center;
+    }
+    .chat-active { display: none; flex: 1; flex-direction: column; min-height: 0; }
+    .chat-active.visible { display: flex; }
+    .chat-header {
+      padding: 0.6rem 1rem;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-weight: 500;
+    }
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .msg {
+      max-width: 75%;
+      padding: 0.5rem 0.85rem;
+      border-radius: 12px;
+      font-size: 0.95rem;
+    }
+    .msg.self { align-self: flex-end; background: var(--self-bg); color: var(--self); }
+    .msg.other { align-self: flex-start; background: var(--other-bg); }
+    .msg .who { font-size: 0.75rem; color: var(--muted); margin-bottom: 0.2rem; }
+    .msg.self .who { color: var(--self); }
+    .input-row {
+      padding: 0.75rem 1rem;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 0.5rem;
+      min-width: 0;
+    }
+    .input-row input {
+      flex: 1;
+      min-width: 0;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font: inherit;
+    }
+    .input-row input:focus { outline: none; border-color: var(--accent); }
+    .error-toast {
+      position: fixed;
+      bottom: 1rem;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 0.6rem 1rem;
+      background: #c45c3e;
+      color: #fff;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      z-index: 10;
+      display: none;
+    }
+    .error-toast.show { display: block; }
+    .messages-loading { color: var(--muted); font-size: 0.9rem; padding: 1rem; text-align: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Chat</h1>
+    <div class="user-row">
+      <!-- maxlength matches backend limit of 255 -->
+      <input type="text" id="userId" placeholder="Your name" maxlength="255" />
+      <button type="button" class="btn" id="setUser">Set</button>
+    </div>
+  </header>
+  <main>
+    <aside class="sidebar">
+      <h2>Groups</h2>
+      <div class="create-group">
+        <input type="text" id="newGroupName" placeholder="New group name" />
+        <button type="button" class="btn" id="createGroupBtn">Create</button>
+      </div>
+      <div id="groupList"><p style="color: var(--muted); font-size: 0.9rem;">Loading groups…</p></div>
+    </aside>
+    <div class="chat-area">
+      <div class="chat-placeholder" id="placeholder">Set your name above, then choose a group to start chatting.</div>
+      <div class="chat-active" id="chatActive">
+        <div class="chat-header" id="chatTitle">—</div>
+        <div class="messages" id="messages"></div>
+        <div class="input-row">
+          <input type="text" id="messageInput" placeholder="Type a message…" />
+          <button type="button" class="btn" id="sendBtn">Send</button>
+        </div>
+      </div>
+    </div>
+  </main>
+  <div class="error-toast" id="errorToast"></div>
+
+  <script>
+    const POLL_INTERVAL_MS = 5000; // 5 s — balances freshness vs. server load
+
+    let currentUser      = localStorage.getItem('chatUserId') || '';
+    let selectedGroupId  = null;
+    let currentGroupName = '';
+    let pollTimer        = null;
+    // Incremented every time we switch groups; lets stale poll callbacks detect they're outdated.
+    let activeSessionId  = 0;
+    // Cached group list — kept in sync so renderGroups never wipes it on error.
+    let cachedGroups     = [];
+
+    const userIdEl       = document.getElementById('userId');
+    const setUserBtn     = document.getElementById('setUser');
+    const groupListEl    = document.getElementById('groupList');
+    const newGroupNameEl = document.getElementById('newGroupName');
+    const createGroupBtn = document.getElementById('createGroupBtn');
+    const placeholderEl  = document.getElementById('placeholder');
+    const chatActiveEl   = document.getElementById('chatActive');
+    const chatTitleEl    = document.getElementById('chatTitle');
+    const messagesEl     = document.getElementById('messages');
+    const messageInputEl = document.getElementById('messageInput');
+    const sendBtn        = document.getElementById('sendBtn');
+    const errorToastEl   = document.getElementById('errorToast');
+
+    if (currentUser) userIdEl.value = currentUser;
+
+    function getUserId() {
+      return currentUser || userIdEl.value.trim();
+    }
+
+    function showError(msg) {
+      errorToastEl.textContent = msg;
+      errorToastEl.classList.add('show');
+      setTimeout(() => errorToastEl.classList.remove('show'), 4000);
+    }
+
+    function authHeaders() {
+      const h  = { 'Content-Type': 'application/json' };
+      const id = getUserId();
+      if (id) h['X-User-Id'] = id;
+      return h;
+    }
+
+    function escapeHtml(s) {
+      const d = document.createElement('div');
+      d.textContent = s;
+      return d.innerHTML;
+    }
+
+    // ── API calls ─────────────────────────────────────────────────────────────
+
+    async function fetchGroups() {
+      const r = await fetch('/groups');
+      if (!r.ok) throw new Error('Failed to load groups');
+      return r.json();
+    }
+
+    /** Extract the error message from a non-ok JSON response, with a fallback. */
+    async function extractError(r, fallback) {
+      try { const d = await r.json(); return d.error || fallback; }
+      catch { return fallback; }
+    }
+
+    async function joinGroup(id) {
+      const r = await fetch(`/groups/${id}/join`, { method: 'POST', headers: authHeaders() });
+      if (!r.ok) throw new Error(await extractError(r, 'Failed to join group'));
+    }
+
+    async function fetchMessages(id) {
+      const r = await fetch(`/groups/${id}/messages`, { headers: authHeaders() });
+      if (!r.ok) throw new Error(await extractError(r, 'Failed to load messages'));
+      return r.json();
+    }
+
+    async function postMessage(id, body) {
+      const r = await fetch(`/groups/${id}/messages`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ body }),
+      });
+      if (!r.ok) throw new Error(await extractError(r, 'Failed to send message'));
+      return r.json();
+    }
+
+    // ── Rendering ─────────────────────────────────────────────────────────────
+
+    function renderGroups(groups) {
+      // Always update the cache when we have fresh data; never wipe it on error paths.
+      if (groups.length > 0 || cachedGroups.length === 0) {
+        cachedGroups = groups;
+      }
+
+      const hasUser = !!getUserId();
+      const hint    = !hasUser
+        ? '<p style="color:var(--muted);font-size:0.85rem;margin-top:0.5rem;">Set your name above to join and send messages.</p>'
+        : '';
+
+      if (groups.length === 0) {
+        groupListEl.innerHTML = '<p style="color:var(--muted);font-size:0.9rem;">No groups yet. Create one above.</p>' + hint;
+        return;
+      }
+
+      groupListEl.innerHTML = groups.map(g => `
+        <div class="group-card ${g.id === selectedGroupId ? 'active' : ''}"
+             data-id="${g.id}" data-name="${escapeHtml(g.name)}">
+          <div class="name">${escapeHtml(g.name)}</div>
+          <div class="meta">id ${g.id}</div>
+        </div>
+      `).join('') + hint;
+
+      groupListEl.querySelectorAll('.group-card').forEach(el => {
+        el.addEventListener('click', () => selectGroup(Number(el.dataset.id), el.dataset.name));
+      });
+    }
+
+    function renderMessages(list) {
+      chatTitleEl.textContent = currentGroupName;
+      // API returns newest-first; reverse so oldest appears at the top.
+      messagesEl.innerHTML = list.slice().reverse().map(m => {
+        const isSelf = m.user_identifier === getUserId();
+        return `<div class="msg ${isSelf ? 'self' : 'other'}">
+          <div class="who">${escapeHtml(m.user_identifier)}</div>
+          <div>${escapeHtml(m.body)}</div>
+        </div>`;
+      }).join('');
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    // ── Group selection & polling ─────────────────────────────────────────────
+
+    async function selectGroup(id, name) {
+      if (!getUserId()) {
+        showError('Enter your name and click Set first');
+        return;
+      }
+
+      // Cancel any in-flight poll for the previous group.
+      clearInterval(pollTimer);
+      pollTimer      = null;
+      activeSessionId++;
+      const mySession = activeSessionId;
+
+      selectedGroupId  = id;
+      currentGroupName = name || `Group ${id}`;
+
+      // Update sidebar highlight immediately.
+      document.querySelectorAll('.group-card').forEach(c => {
+        c.classList.toggle('active', Number(c.dataset.id) === id);
+      });
+
+      chatActiveEl.classList.add('visible');
+      placeholderEl.style.display = 'none';
+      chatTitleEl.textContent     = currentGroupName;
+      messagesEl.innerHTML        = '<p class="messages-loading">Loading messages…</p>';
+
+      try {
+        // Join is idempotent — safe to call every time.
+        await joinGroup(id);
+        // Guard: if the user switched groups while awaiting, abort.
+        if (activeSessionId !== mySession) return;
+        const list = await fetchMessages(id);
+        if (activeSessionId !== mySession) return;
+        renderMessages(list);
+      } catch (e) {
+        if (activeSessionId === mySession) showError(e.message);
+        return;
+      }
+
+      // Start polling — only update if this session is still active.
+      pollTimer = setInterval(async () => {
+        if (activeSessionId !== mySession) {
+          clearInterval(pollTimer);
+          return;
+        }
+        try {
+          const list = await fetchMessages(id);
+          if (activeSessionId === mySession) renderMessages(list);
+        } catch (_) {
+          // Silently ignore transient poll errors.
+        }
+      }, POLL_INTERVAL_MS);
+    }
+
+    // ── Send message ──────────────────────────────────────────────────────────
+
+    sendBtn.addEventListener('click', async () => {
+      const text = messageInputEl.value.trim();
+      if (!text || selectedGroupId === null || !getUserId()) return;
+
+      messageInputEl.value  = '';
+      sendBtn.disabled      = true;
+      const optimisticId    = `opt-${Date.now()}`;
+
+      // Optimistic UI: show message immediately with a unique id.
+      messagesEl.insertAdjacentHTML('beforeend', `
+        <div class="msg self" data-optimistic="${optimisticId}">
+          <div class="who">${escapeHtml(getUserId())}</div>
+          <div>${escapeHtml(text)}</div>
+        </div>
+      `);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+
+      try {
+        await postMessage(selectedGroupId, text);
+        const list = await fetchMessages(selectedGroupId);
+        renderMessages(list);
+      } catch (e) {
+        // Remove only the specific optimistic message that failed.
+        const optimistic = messagesEl.querySelector(`[data-optimistic="${optimisticId}"]`);
+        if (optimistic) optimistic.remove();
+        showError(e.message);
+      } finally {
+        sendBtn.disabled = false;
+        messageInputEl.focus();
+      }
+    });
+
+    messageInputEl.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) sendBtn.click();
+    });
+
+    // ── Set user ──────────────────────────────────────────────────────────────
+
+    setUserBtn.addEventListener('click', () => {
+      const name = userIdEl.value.trim();
+      if (!name) { showError('Enter a name'); return; }
+      currentUser = name;
+      localStorage.setItem('chatUserId', name);
+      // Re-render group list to show/hide the "set your name" hint.
+      renderGroups(cachedGroups);
+    });
+
+    // ── Create group ──────────────────────────────────────────────────────────
+
+    createGroupBtn.addEventListener('click', async () => {
+      const name = newGroupNameEl.value.trim();
+      if (!name)        { showError('Enter a group name'); return; }
+      if (!getUserId()) { showError('Enter your name and click Set first'); return; }
+
+      createGroupBtn.disabled = true;
+      try {
+        const r = await fetch('/groups', {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ name }),
+        });
+        if (!r.ok) {
+          const data = await r.json().catch(() => ({}));
+          throw new Error(data.error || 'Failed to create group');
+        }
+        newGroupNameEl.value = '';
+        const groups = await fetchGroups();
+        renderGroups(groups);
+      } catch (e) {
+        showError(e.message);
+      } finally {
+        createGroupBtn.disabled = false;
+      }
+    });
+
+    // ── Initial load ──────────────────────────────────────────────────────────
+
+    async function loadAndRenderGroups() {
+      try {
+        const groups = await fetchGroups();
+        renderGroups(groups);
+      } catch (e) {
+        // Keep existing cachedGroups intact; just show the error.
+        groupListEl.innerHTML = '<p style="color:var(--muted);font-size:0.9rem;">Could not load groups.</p>';
+        showError(e.message);
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', loadAndRenderGroups);
+    } else {
+      loadAndRenderGroups();
+    }
+  </script>
+</body>
+</html>
