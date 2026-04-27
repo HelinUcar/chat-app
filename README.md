@@ -1,4 +1,4 @@
-# Bunq Chat Application Backend
+# Chat Application Backend
 
 RESTful JSON API for a simple chat application: create groups, join groups, send and list messages.
 Built with **PHP 8.1+**, **Slim 4**, and **SQLite**.
