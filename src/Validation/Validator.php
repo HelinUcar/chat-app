@@ -39,6 +39,17 @@ final class Validator
         return $this;
     }
 
+    /** Field, when present, must be a string (not an array, object, number or boolean). */
+    public function string(string $field): self
+    {
+        if (isset($this->data[$field]) && !is_string($this->data[$field])) {
+            $this->addError($field, "'{$field}' must be a string");
+            // Drop the value so later rules do not try to convert it.
+            unset($this->data[$field]);
+        }
+        return $this;
+    }
+
     /** Field must not exceed $max characters (mb_strlen). */
     public function maxLength(string $field, int $max): self
     {

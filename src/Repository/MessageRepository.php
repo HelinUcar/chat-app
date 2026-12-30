@@ -38,7 +38,7 @@ final class MessageRepository
         $stmt = $this->pdo->prepare(
             'SELECT m.id, m.group_id, m.user_id, m.body, m.created_at, u.identifier AS user_identifier
              FROM messages m JOIN users u ON m.user_id = u.id
-             WHERE m.group_id = ? ORDER BY m.created_at DESC LIMIT ? OFFSET ?'
+             WHERE m.group_id = ? ORDER BY m.created_at DESC, m.id DESC LIMIT ? OFFSET ?'
         );
         $stmt->execute([$groupId, $limit, $offset]);
         return $stmt->fetchAll();

@@ -1,5 +1,5 @@
 {
-    "name": "chat-app",
+    "name": "helinucar/chat-app",
     "description": "Chat application backend - RESTful API with Slim",
     "type": "project",
     "license": "proprietary",

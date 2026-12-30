@@ -191,4 +191,43 @@ final class GroupsApiTest extends TestCase
         $response = $this->request('POST', '/groups/9999/messages', self::USER_ALICE, '{"body":"Hi"}');
         $this->assertSame(404, $response->getStatusCode());
     }
+
+    // ── Regressions ───────────────────────────────────────────────────────────
+
+    public function test_messages_sent_in_the_same_second_are_newest_first(): void
+    {
+        $group = $this->createGroup(self::USER_ALICE, 'Order');
+        $this->request('POST', "/groups/{$group['id']}/join", self::USER_ALICE);
+        foreach (['one', 'two', 'three'] as $text) {
+            $this->request('POST', "/groups/{$group['id']}/messages", self::USER_ALICE, json_encode(['body' => $text]));
+        }
+        Database::get()->exec("UPDATE messages SET created_at = '2026-01-01 00:00:00'");
+
+        $response = $this->request('GET', "/groups/{$group['id']}/messages", self::USER_ALICE);
+        $bodies   = array_column(json_decode((string) $response->getBody(), true), 'body');
+        $this->assertSame(['three', 'two', 'one'], $bodies);
+    }
+
+    public function test_non_string_name_returns_400(): void
+    {
+        $response = $this->request('POST', '/groups', self::USER_ALICE, '{"name":["x"]}');
+        $this->assertSame(400, $response->getStatusCode());
+        $this->assertStringContainsString('must be a string', (string) $response->getBody());
+    }
+
+    public function test_error_details_are_hidden_unless_debug_is_on(): void
+    {
+        foreach (['' => false, 'false' => false, '0' => false, 'true' => true] as $value => $visible) {
+            putenv($value === '' ? 'APP_DEBUG' : "APP_DEBUG={$value}");
+            try {
+                $app = App::create();
+                $app->get('/boom', static fn () => throw new \RuntimeException('secret'));
+                $response = $app->handle((new ServerRequestFactory())->createServerRequest('GET', '/boom'));
+            } finally {
+                putenv('APP_DEBUG');
+            }
+            $this->assertSame(500, $response->getStatusCode());
+            $this->assertSame($visible, str_contains((string) $response->getBody(), 'secret'), "APP_DEBUG={$value}");
+        }
+    }
 }
