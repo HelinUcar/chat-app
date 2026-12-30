@@ -32,15 +32,17 @@ final class MessageRepository
         return $row ?: null;
     }
 
-    /** List messages in group; newest first. Supports pagination via limit/offset. */
-    public function listByGroup(int $groupId, int $limit = 100, int $offset = 0): array
+    /** List messages in group; newest first. Supports pagination via limit/offset, or only messages older than $beforeId. */
+    public function listByGroup(int $groupId, int $limit = 100, int $offset = 0, ?int $beforeId = null): array
     {
+        $before = $beforeId === null ? '' : 'AND m.id < ?';
+        $params = $beforeId === null ? [$groupId, $limit, $offset] : [$groupId, $beforeId, $limit, $offset];
         $stmt = $this->pdo->prepare(
-            'SELECT m.id, m.group_id, m.user_id, m.body, m.created_at, u.identifier AS user_identifier
+            "SELECT m.id, m.group_id, m.user_id, m.body, m.created_at, u.identifier AS user_identifier
              FROM messages m JOIN users u ON m.user_id = u.id
-             WHERE m.group_id = ? ORDER BY m.created_at DESC, m.id DESC LIMIT ? OFFSET ?'
+             WHERE m.group_id = ? {$before} ORDER BY m.created_at DESC, m.id DESC LIMIT ? OFFSET ?"
         );
-        $stmt->execute([$groupId, $limit, $offset]);
+        $stmt->execute($params);
         return $stmt->fetchAll();
     }
 }

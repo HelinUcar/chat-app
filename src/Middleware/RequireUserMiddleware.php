@@ -14,7 +14,7 @@ use Slim\Psr7\Response;
 
 /**
  * Requires X-User-Id header; resolves or creates user and sets request attribute 'user'.
- * Returns 401 if header is missing/empty, 400 if identifier is invalid (e.g. too long).
+ * Returns 401 if header is missing/empty, 400 if identifier is invalid (e.g. too long or not UTF-8).
  */
 final class RequireUserMiddleware implements MiddlewareInterface
 {
@@ -22,7 +22,7 @@ final class RequireUserMiddleware implements MiddlewareInterface
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $identifier = trim($request->getHeaderLine('X-User-Id'));
+        $identifier = UserIdentifier::fromRequest($request);
 
         if ($identifier === '') {
             return $this->jsonResponse(401, 'Missing or empty X-User-Id header');

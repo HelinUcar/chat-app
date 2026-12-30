@@ -39,14 +39,31 @@ final class Database
         return self::$pdo;
     }
 
-    /** Run schema DDL if the tables do not yet exist. */
+    /** Run schema DDL if the tables do not yet exist; otherwise bring older tables up to date. */
     private static function migrateIfNeeded(PDO $pdo): void
     {
         $exists = $pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='users'")->fetch();
         if ($exists) {
+            self::addLastReadColumn($pdo);
             return;
         }
         $pdo->exec(file_get_contents(dirname(__DIR__) . '/data/schema.sql'));
+    }
+
+    /** Upgrade databases created before unread counts existed; their old messages count as read. */
+    private static function addLastReadColumn(PDO $pdo): void
+    {
+        $columns = array_column($pdo->query('PRAGMA table_info(group_members)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+        if (in_array('last_read_message_id', $columns, true)) {
+            return;
+        }
+        $pdo->beginTransaction();
+        $pdo->exec('ALTER TABLE group_members ADD COLUMN last_read_message_id INTEGER NOT NULL DEFAULT 0');
+        $pdo->exec(
+            'UPDATE group_members SET last_read_message_id =
+             (SELECT COALESCE(MAX(id), 0) FROM messages WHERE group_id = group_members.group_id)'
+        );
+        $pdo->commit();
     }
 
     /** Reset the singleton — required between tests that use :memory: DSN. */
