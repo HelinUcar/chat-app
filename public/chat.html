@@ -3,251 +3,326 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
   <title>Chat</title>
+  <script>
+    // Apply a saved theme before the first paint; without one the page follows the device.
+    const savedTheme = localStorage.getItem('chatTheme');
+    if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #f5f0eb;
-      --surface: #fff;
-      --border: #e5ddd5;
-      --text: #2c2825;
-      --muted: #6b6560;
-      --accent: #c45c3e;
-      --accent-hover: #a84d32;
-      --self: #2d4a3e;
-      --self-bg: #c5e0d4;
-      --other-bg: #e8e4df;
+      color-scheme: light dark;
+      --surface: light-dark(#ffffff, #14161c);
+      --sunken: light-dark(#f4f5f8, #0d0f13);
+      --raised: light-dark(#e9ebf0, #252933);
+      --border: light-dark(#dcdfe6, #2c303b);
+      --text: light-dark(#1b1f2a, #e8eaf0);
+      --muted: light-dark(#5b6170, #a0a6b5);
+      --danger: light-dark(#b3261e, #ff9a90);
+      --hue: 265;
     }
+    :root[data-theme="light"] { color-scheme: light; }
+    :root[data-theme="dark"] { color-scheme: dark; }
+
+    /* Every group has one hue; these three colors are all derived from it. */
+    .tinted {
+      --group: oklch(0.44 0.11 var(--hue));
+      --group-text: light-dark(oklch(0.44 0.11 var(--hue)), oklch(0.82 0.09 var(--hue)));
+      --group-wash: light-dark(oklch(0.94 0.025 var(--hue)), oklch(0.29 0.04 var(--hue)));
+      --on-group: #fff;
+      --on-group-muted: oklch(0.9 0.035 var(--hue));
+    }
+
     * { box-sizing: border-box; }
-    html, body { overflow-x: hidden; }
+    [hidden] { display: none !important; }
+    html, body { height: 100%; }
     body {
       margin: 0;
-      font-family: 'DM Sans', system-ui, sans-serif;
-      background: var(--bg);
+      font: 400 1rem/1.45 'Schibsted Grotesk', system-ui, sans-serif;
+      background: var(--surface);
       color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
     }
-    header {
-      padding: 0.75rem 1.25rem;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-      flex-wrap: wrap;
-    }
-    header h1 { margin: 0; font-size: 1.25rem; font-weight: 600; }
-    .user-row { display: flex; align-items: center; gap: 0.5rem; }
-    .user-row input {
-      padding: 0.4rem 0.6rem;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      font: inherit;
-      width: 160px;
-    }
-    .user-row input:focus { outline: none; border-color: var(--accent); }
+    h1, h2, h3, p, ul { margin: 0; padding: 0; }
+    ul { list-style: none; }
+    button, input, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    svg { width: 1.25rem; height: 1.25rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+    :focus-visible { outline: 2px solid var(--group-text, var(--text)); outline-offset: 2px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
     .btn {
-      padding: 0.45rem 0.9rem;
-      border: none;
-      border-radius: 6px;
-      font: inherit;
-      font-weight: 500;
-      cursor: pointer;
-      background: var(--accent);
-      color: #fff;
-    }
-    .btn:hover { background: var(--accent-hover); }
-    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    main {
-      flex: 1;
-      display: flex;
-      min-height: 0;
-      min-width: 0;
-      overflow: hidden;
-    }
-    .sidebar {
-      width: 260px;
-      flex-shrink: 0;
-      background: var(--surface);
-      border-right: 1px solid var(--border);
-      overflow-y: auto;
-      overflow-x: hidden;
-      padding: 0.75rem;
-    }
-    .sidebar h2 { margin: 0 0 0.5rem 0; font-size: 0.9rem; color: var(--muted); font-weight: 500; }
-    .create-group { display: flex; gap: 0.4rem; margin-bottom: 0.75rem; min-width: 0; }
-    .create-group input { flex: 1; min-width: 0; padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; font: inherit; }
-    .create-group .btn { flex-shrink: 0; }
-    .group-card {
-      padding: 0.65rem 0.85rem;
-      margin-bottom: 0.5rem;
-      background: var(--bg);
-      border-radius: 8px;
-      cursor: pointer;
-      border: 1px solid transparent;
-    }
-    .group-card:hover { border-color: var(--border); }
-    .group-card.active { border-color: var(--accent); background: #fef8f6; }
-    .group-card .name { font-weight: 500; }
-    .group-card .meta { font-size: 0.8rem; color: var(--muted); }
-    .chat-area {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-      min-width: 0;
-      background: var(--bg);
-      overflow: hidden;
-    }
-    .chat-placeholder {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--muted);
-      padding: 2rem;
-      text-align: center;
-    }
-    .chat-active { display: none; flex: 1; flex-direction: column; min-height: 0; }
-    .chat-active.visible { display: flex; }
-    .chat-header {
-      padding: 0.6rem 1rem;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
+      min-height: 2.75rem;
+      padding: 0.5rem 1.1rem;
+      border: 0;
+      border-radius: 0.75rem;
+      background: var(--text);
+      color: var(--surface);
       font-weight: 500;
     }
-    .messages {
-      flex: 1;
-      overflow-y: auto;
-      padding: 1rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
+    .btn:hover { opacity: 0.88; }
+    .btn:disabled { opacity: 0.55; cursor: default; }
+    .btn.group-btn { background: var(--group); color: var(--on-group); }
+    .btn.quiet { background: var(--raised); color: var(--text); }
+    .btn.danger { background: none; color: var(--danger); box-shadow: inset 0 0 0 1px currentColor; }
+    .icon-btn {
+      display: grid;
+      place-items: center;
+      width: 2.75rem;
+      height: 2.75rem;
+      flex: none;
+      border: 0;
+      border-radius: 0.75rem;
+      background: none;
     }
-    .msg {
-      max-width: 75%;
+    .icon-btn:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+    .field {
+      width: 100%;
+      min-height: 2.75rem;
       padding: 0.5rem 0.85rem;
-      border-radius: 12px;
-      font-size: 0.95rem;
+      border: 1px solid transparent;
+      border-radius: 0.75rem;
+      background: var(--raised);
     }
-    .msg.self { align-self: flex-end; background: var(--self-bg); color: var(--self); }
-    .msg.other { align-self: flex-start; background: var(--other-bg); }
-    .msg .who { font-size: 0.75rem; color: var(--muted); margin-bottom: 0.2rem; }
-    .msg.self .who { color: var(--self); }
-    .input-row {
-      padding: 0.75rem 1rem;
-      background: var(--surface);
-      border-top: 1px solid var(--border);
-      display: flex;
-      gap: 0.5rem;
-      min-width: 0;
+    .field::placeholder { color: var(--muted); opacity: 1; }
+
+    /* ── Welcome ─────────────────────────────────────────────────────────── */
+    .welcome { min-height: 100dvh; display: grid; place-content: center; justify-items: start; padding: 1.5rem; }
+    .welcome form { width: min(24rem, calc(100vw - 3rem)); display: grid; gap: 0.75rem; }
+    .welcome h1 { font-size: 2.25rem; line-height: 1.1; letter-spacing: -0.02em; margin-bottom: 0.25rem; text-wrap: balance; }
+    .welcome p { color: var(--muted); }
+    label { font-weight: 500; }
+
+    /* ── Layout ──────────────────────────────────────────────────────────── */
+    .app { height: 100dvh; display: grid; grid-template-columns: 20rem minmax(0, 1fr); }
+    .sidebar { display: flex; flex-direction: column; min-height: 0; background: var(--sunken); border-right: 1px solid var(--border); }
+    .sidebar-head { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 0.75rem 0.5rem 1.25rem; }
+    .sidebar-head h1 { font-size: 1.5rem; letter-spacing: -0.02em; }
+    .search { position: relative; margin: 0 0.75rem 0.5rem; }
+    .search svg { position: absolute; left: 0.8rem; top: 0.75rem; color: var(--muted); pointer-events: none; }
+    .search .field { padding-left: 2.6rem; }
+    .group-list { position: relative; flex: 1; overflow-y: auto; padding: 0.25rem 0.75rem 1rem; }
+    .group-list h2 { font-size: 0.875rem; font-weight: 500; color: var(--muted); padding: 0.75rem 0.5rem 0.35rem; }
+    .group-row {
+      display: grid;
+      grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+      gap: 0 0.75rem;
+      align-items: center;
+      padding: 0.55rem 0.5rem;
+      border-radius: 0.9rem;
+      color: inherit;
+      text-decoration: none;
     }
-    .input-row input {
-      flex: 1;
-      min-width: 0;
-      padding: 0.5rem 0.75rem;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      font: inherit;
+    .group-row:hover { background: var(--raised); }
+    .group-row[aria-current="true"] { background: var(--group-wash); }
+    .tile { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 0.75rem; background: var(--group); color: var(--on-group); font-weight: 700; font-size: 1.1rem; }
+    .group-row.outside .tile { background: var(--group-wash); color: var(--group-text); }
+    .group-row .name, .group-row .preview { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .group-row .name { font-weight: 500; }
+    .group-row .preview { font-size: 0.875rem; color: var(--muted); }
+    .group-row.unread .name { font-weight: 700; }
+    .group-row.unread .preview { color: var(--text); }
+    .group-row .side { display: grid; justify-items: end; gap: 0.2rem; align-self: start; padding-top: 0.15rem; font-size: 0.8125rem; color: var(--muted); }
+    .badge { min-width: 1.35rem; padding: 0 0.4rem; border-radius: 1rem; background: var(--group); color: var(--on-group); font-weight: 700; line-height: 1.35rem; text-align: center; }
+    .list-note { padding: 1rem 0.5rem; color: var(--muted); overflow-wrap: anywhere; }
+    .me { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 1.25rem; border: 0; border-top: 1px solid var(--border); background: none; text-align: left; }
+    .me:hover { background: var(--raised); }
+    .me span { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .me svg { color: var(--muted); }
+
+    /* ── Chat ────────────────────────────────────────────────────────────── */
+    .chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
+    .center { flex: 1; display: grid; place-content: center; justify-items: center; gap: 0.75rem; padding: 2rem; text-align: center; color: var(--muted); }
+    .center h2 { color: var(--text); font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.015em; overflow-wrap: anywhere; text-wrap: balance; }
+    .center .btn { margin-top: 0.5rem; }
+    .chat-head { display: flex; align-items: center; gap: 0.5rem; min-height: 4rem; padding: 0.5rem 0.75rem 0.5rem 1.25rem; background: var(--group); color: var(--on-group); }
+    .chat-head :focus-visible { outline-color: var(--on-group); }
+    .chat-head .titles { flex: 1; min-width: 0; }
+    .chat-head h2 { font-size: 1.125rem; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chat-head p { font-size: 0.875rem; color: var(--on-group-muted); }
+    .back { display: none; }
+    /* Positioned so that hidden screen reader text scrolls with it instead of stretching the page. */
+    .messages { position: relative; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 1rem 1.25rem; }
+    .messages-inner { min-height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
+    .older { align-self: center; margin-bottom: 0.5rem; }
+    .day { align-self: center; margin: 1rem 0 0.5rem; font-size: 0.875rem; font-weight: 500; color: var(--muted); }
+    .who { margin: 0.75rem 0 0.2rem 0.15rem; font-size: 0.875rem; font-weight: 500; color: var(--group-text); overflow-wrap: anywhere; }
+    .msg { max-width: min(75%, 36rem); margin-top: 0.2rem; padding: 0.5rem 0.85rem; border-radius: 1.1rem; background: var(--raised); align-self: flex-start; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .who + .msg { border-top-left-radius: 0.3rem; margin-top: 0; }
+    .msg.self { align-self: flex-end; background: var(--group); color: var(--on-group); }
+    .msg.self.last { border-bottom-right-radius: 0.3rem; }
+    .msg.self.first { margin-top: 0.75rem; }
+    .msg time, .msg .state { float: right; margin: 0.3rem 0 0 0.75rem; font-size: 0.75rem; line-height: 1.3; color: var(--muted); }
+    .msg.self time, .msg.self .state { color: var(--on-group-muted); }
+    .jump { position: absolute; bottom: 5.25rem; left: 50%; translate: -50% 0; box-shadow: 0 4px 16px rgb(0 0 0 / 0.25); }
+    .composer { display: flex; align-items: flex-end; gap: 0.5rem; padding: 0.75rem 1.25rem 1rem; }
+    .composer textarea { flex: 1; resize: none; max-height: 9rem; border-radius: 1.4rem; padding: 0.6rem 1.1rem; }
+    .composer textarea:focus-visible { outline-offset: -2px; }
+    .composer .send { border-radius: 50%; background: var(--group); color: var(--on-group); }
+    .composer .send:hover { background: var(--group); opacity: 0.88; }
+
+    /* ── Dialogs ─────────────────────────────────────────────────────────── */
+    dialog { width: min(26rem, calc(100vw - 2rem)); max-height: min(40rem, calc(100dvh - 2rem)); padding: 1.25rem; border: 0; border-radius: 1.25rem; background: var(--surface); color: var(--text); box-shadow: 0 16px 48px rgb(0 0 0 / 0.3); }
+    dialog::backdrop { background: rgb(10 12 18 / 0.5); }
+    dialog header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+    dialog header h2 { font-size: 1.375rem; line-height: 1.2; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+    dialog header .icon-btn { margin: -0.5rem -0.5rem -0.5rem 0; }
+    dialog form { display: grid; gap: 0.6rem; }
+    dialog .hint { color: var(--muted); font-size: 0.9375rem; }
+    .member { display: flex; align-items: center; gap: 0.75rem; padding: 0.4rem 0; overflow-wrap: anywhere; }
+    .member .tile { width: 2.25rem; height: 2.25rem; border-radius: 50%; font-size: 0.95rem; background: var(--raised); color: var(--text); }
+    .member small { color: var(--muted); font-size: 0.875rem; }
+    #detailsDialog .btn { width: 100%; margin-top: 1.25rem; }
+    fieldset { margin: 1.5rem 0 0; padding: 0; border: 0; }
+    legend { padding: 0; margin-bottom: 0.5rem; font-weight: 500; }
+    .segments { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0.25rem; border-radius: 0.75rem; background: var(--raised); }
+    .segments label { display: grid; place-items: center; min-height: 2.5rem; border-radius: 0.55rem; font-weight: 400; cursor: pointer; }
+    .segments label:has(:checked) { background: var(--surface); font-weight: 500; }
+    .segments label:has(:focus-visible) { outline: 2px solid var(--text); outline-offset: 1px; }
+
+    .toast { position: fixed; left: 50%; bottom: 5.5rem; translate: -50% 0; width: max-content; max-width: calc(100vw - 2rem); padding: 0.7rem 1.1rem; border-radius: 0.75rem; background: var(--text); color: var(--surface); font-weight: 500; overflow-wrap: anywhere; z-index: 10; }
+    /* A popover shows above open dialogs too. */
+    .toast[popover] { margin: 0; border: 0; inset: auto auto 5.5rem 50%; }
+
+    /* ── Phone: one pane at a time, dialogs fill the screen ──────────────── */
+    @media (max-width: 47.5rem) {
+      .app { grid-template-columns: minmax(0, 1fr); }
+      .sidebar { border-right: 0; background: var(--surface); }
+      .app.in-chat .sidebar, .app:not(.in-chat) .chat { display: none; }
+      .back { display: grid; }
+      .chat-head { padding-left: 0.35rem; }
+      .messages { padding: 0.75rem; }
+      .msg { max-width: 85%; }
+      .composer { padding: 0.5rem 0.75rem 0.75rem; }
+      dialog { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; margin: 0; }
     }
-    .input-row input:focus { outline: none; border-color: var(--accent); }
-    .error-toast {
-      position: fixed;
-      bottom: 1rem;
-      left: 50%;
-      transform: translateX(-50%);
-      padding: 0.6rem 1rem;
-      background: #c45c3e;
-      color: #fff;
-      border-radius: 8px;
-      font-size: 0.9rem;
-      z-index: 10;
-      display: none;
+    @media (prefers-reduced-motion: no-preference) {
+      dialog[open] { animation: rise 0.18s ease-out; }
+      @keyframes rise { from { opacity: 0; transform: translateY(0.75rem); } }
     }
-    .error-toast.show { display: block; }
-    .group-card .name, .chat-header, .msg { overflow-wrap: anywhere; }
-    .messages-loading { color: var(--muted); font-size: 0.9rem; padding: 1rem; text-align: center; }
   </style>
 </head>
 <body>
-  <header>
-    <h1>Chat</h1>
-    <div class="user-row">
+  <svg hidden>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 19.5c.6-3.6 3-5.5 6.5-5.5s5.900 1.900 6.500 5.500M16 5.300a3.500 3.500 0 0 1 0 6.400M18 14.500c2 .7 3.200 2.300 3.500 5"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </svg>
+
+  <section class="welcome" id="welcome" hidden>
+    <form id="welcomeForm">
+      <h1>What should we call you?</h1>
+      <p>Pick a name to join groups and send messages. There is no password, so anyone can use any name.</p>
+      <label for="welcomeName">Your name</label>
       <!-- maxlength matches backend limit of 255 -->
-      <input type="text" id="userId" placeholder="Your name" maxlength="255" />
-      <button type="button" class="btn" id="setUser">Set</button>
-    </div>
-  </header>
-  <main>
+      <input class="field" id="welcomeName" maxlength="255" autocomplete="nickname" required>
+      <button class="btn">Start chatting</button>
+    </form>
+  </section>
+
+  <div class="app" id="app" hidden>
     <aside class="sidebar">
-      <h2>Groups</h2>
-      <div class="create-group">
-        <input type="text" id="newGroupName" placeholder="New group name" />
-        <button type="button" class="btn" id="createGroupBtn">Create</button>
+      <div class="sidebar-head">
+        <h1>Groups</h1>
+        <button type="button" class="icon-btn" id="newGroupBtn" aria-label="New group"><svg aria-hidden="true"><use href="#i-plus"/></svg></button>
       </div>
-      <div id="groupList"><p style="color: var(--muted); font-size: 0.9rem;">Loading groups…</p></div>
+      <div class="search">
+        <svg aria-hidden="true"><use href="#i-search"/></svg>
+        <input type="search" class="field" id="search" placeholder="Search groups" aria-label="Search groups">
+      </div>
+      <nav class="group-list" id="groupList" aria-label="Groups"><p class="list-note">Loading groups…</p></nav>
+      <button type="button" class="me" id="meBtn">
+        <span id="meName"></span>
+        <svg aria-hidden="true"><use href="#i-settings"/></svg>
+        <span class="sr-only">Name and theme</span>
+      </button>
     </aside>
-    <div class="chat-area">
-      <div class="chat-placeholder" id="placeholder">Set your name above, then choose a group to start chatting.</div>
-      <div class="chat-active" id="chatActive">
-        <div class="chat-header" id="chatTitle">—</div>
-        <div class="messages" id="messages"></div>
-        <div class="input-row">
-          <input type="text" id="messageInput" placeholder="Type a message…" />
-          <button type="button" class="btn" id="sendBtn">Send</button>
-        </div>
+
+    <main class="chat tinted" id="chat">
+      <div class="center" id="noSelection"><h2>Pick a group</h2><p>Open one from the list, or create your own.</p></div>
+      <header class="chat-head" id="chatHead" hidden>
+        <button type="button" class="icon-btn back" id="backBtn" aria-label="Back to groups"><svg aria-hidden="true"><use href="#i-back"/></svg></button>
+        <div class="titles"><h2 id="chatTitle"></h2><p id="chatMeta"></p></div>
+        <button type="button" class="icon-btn" id="detailsBtn" aria-label="Group members"><svg aria-hidden="true"><use href="#i-people"/></svg></button>
+      </header>
+      <div class="center" id="joinPane" hidden>
+        <h2 id="joinTitle"></h2>
+        <p>Join to read the messages and write your own.</p>
+        <button type="button" class="btn group-btn" id="joinBtn">Join group</button>
       </div>
-    </div>
-  </main>
-  <div class="error-toast" id="errorToast"></div>
+      <div class="messages" id="messages" tabindex="0" role="region" aria-label="Messages" hidden><div class="messages-inner" id="messagesInner"></div></div>
+      <button type="button" class="btn group-btn jump" id="jumpBtn" hidden>New messages</button>
+      <form class="composer" id="composer" hidden>
+        <!-- maxlength matches backend limit of 4000 -->
+        <textarea class="field" id="messageInput" rows="1" maxlength="4000" placeholder="Message" aria-label="Message"></textarea>
+        <button class="icon-btn send" aria-label="Send"><svg aria-hidden="true"><use href="#i-send"/></svg></button>
+      </form>
+    </main>
+  </div>
+
+  <dialog id="newGroupDialog" aria-labelledby="newGroupHeading">
+    <header><h2 id="newGroupHeading">New group</h2><button type="button" class="icon-btn" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <form id="newGroupForm">
+      <label for="newGroupName">Group name</label>
+      <!-- maxlength matches backend limit of 200 -->
+      <input class="field" id="newGroupName" maxlength="200" autocomplete="off" required>
+      <p class="hint">Everyone can see the name and join.</p>
+      <button class="btn" id="createGroupBtn">Create group</button>
+    </form>
+  </dialog>
+
+  <dialog id="detailsDialog" class="tinted" aria-labelledby="detailsHeading">
+    <header><h2 id="detailsHeading"></h2><button type="button" class="icon-btn" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <ul id="memberList"></ul>
+    <button type="button" class="btn danger" id="leaveBtn">Leave group</button>
+  </dialog>
+
+  <dialog id="meDialog" aria-labelledby="meHeading">
+    <header><h2 id="meHeading">Name and theme</h2><button type="button" class="icon-btn" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <form id="nameForm">
+      <label for="nameInput">Your name</label>
+      <input class="field" id="nameInput" maxlength="255" autocomplete="nickname" required>
+      <p class="hint">A new name is a new person: its groups are separate.</p>
+      <button class="btn">Save name</button>
+    </form>
+    <fieldset>
+      <legend>Theme</legend>
+      <div class="segments" id="themes">
+        <label><input type="radio" class="sr-only" name="theme" value="">Device</label>
+        <label><input type="radio" class="sr-only" name="theme" value="light">Light</label>
+        <label><input type="radio" class="sr-only" name="theme" value="dark">Dark</label>
+      </div>
+    </fieldset>
+  </dialog>
+
+  <div class="toast" id="toast" popover="manual" role="status"></div>
+  <div class="sr-only" style="top: 0" id="announcer" aria-live="polite"></div>
 
   <script>
     const POLL_INTERVAL_MS = 5000; // 5 s — balances freshness vs. server load
+    const PAGE_SIZE        = 50;
+    const GROUP_HUES       = [160, 268, 5, 60, 305, 225, 35, 130];
+    const BURST_MS         = 5 * 60 * 1000; // messages closer than this share one sender label
 
-    let currentUser      = localStorage.getItem('chatUserId') || '';
-    let selectedGroupId  = null;
-    let currentGroupName = '';
-    let pollTimer        = null;
-    // Incremented every time we switch groups; lets stale poll callbacks detect they're outdated.
-    let activeSessionId  = 0;
-    // Cached group list — kept in sync so renderGroups never wipes it on error.
-    let cachedGroups     = [];
+    const $ = id => document.getElementById(id);
 
-    const userIdEl       = document.getElementById('userId');
-    const setUserBtn     = document.getElementById('setUser');
-    const groupListEl    = document.getElementById('groupList');
-    const newGroupNameEl = document.getElementById('newGroupName');
-    const createGroupBtn = document.getElementById('createGroupBtn');
-    const placeholderEl  = document.getElementById('placeholder');
-    const chatActiveEl   = document.getElementById('chatActive');
-    const chatTitleEl    = document.getElementById('chatTitle');
-    const messagesEl     = document.getElementById('messages');
-    const messageInputEl = document.getElementById('messageInput');
-    const sendBtn        = document.getElementById('sendBtn');
-    const errorToastEl   = document.getElementById('errorToast');
+    let currentUser = localStorage.getItem('chatUserId') || '';
+    let groups      = null;  // null until the first successful load
+    // The open group, or null. Replaced by a new object on every switch, so late
+    // responses can tell that they are outdated by comparing references.
+    let openChat    = null;
+    let sendQueue   = Promise.resolve();
+    let cameFromList = false;
+    const drafts    = new Map(); // group id → unsent text
 
-    if (currentUser) userIdEl.value = currentUser;
-
-    function getUserId() {
-      return currentUser || userIdEl.value.trim();
-    }
-
-    function showError(msg) {
-      errorToastEl.textContent = msg;
-      errorToastEl.classList.add('show');
-      setTimeout(() => errorToastEl.classList.remove('show'), 4000);
-    }
-
-    function authHeaders() {
-      const h  = { 'Content-Type': 'application/json' };
-      const id = getUserId();
-      if (id) h['X-User-Id'] = id;
-      return h;
-    }
+    // ── Helpers ───────────────────────────────────────────────────────────────
 
     function escapeHtml(s) {
       const d = document.createElement('div');
@@ -256,240 +331,543 @@
       return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
-    // ── API calls ─────────────────────────────────────────────────────────────
+    /** Lowercase without accents, so "tur" also finds "Tür" and "istanbul" finds "İSTANBUL". */
+    const fold = s => s.toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu, '').replace(/ı/g, 'i');
 
-    async function fetchGroups() {
-      const r = await fetch('/groups');
-      if (!r.ok) throw new Error('Failed to load groups');
-      return r.json();
+    const initial   = name => [...name][0].toLocaleUpperCase();
+    const hueOf     = id => GROUP_HUES[(id - 1) % GROUP_HUES.length];
+    const plural    = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+    const parseDate = s => new Date(s.replace(' ', 'T') + 'Z'); // the API stores UTC
+    const timeOf    = d => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+    function dayOf(date) {
+      const today     = new Date();
+      const yesterday = new Date();
+      yesterday.setDate(today.getDate() - 1);
+      if (date.toDateString() === today.toDateString()) return 'Today';
+      if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
+      const year = date.getFullYear() === today.getFullYear() ? undefined : 'numeric';
+      return date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year });
     }
 
-    /** Extract the error message from a non-ok JSON response, with a fallback. */
-    async function extractError(r, fallback) {
-      try { const d = await r.json(); return d.error || fallback; }
-      catch { return fallback; }
+    function shortDate(date) {
+      const day = dayOf(date);
+      if (day === 'Today') return timeOf(date);
+      return day === 'Yesterday' ? day : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
     }
 
-    async function joinGroup(id) {
-      const r = await fetch(`/groups/${id}/join`, { method: 'POST', headers: authHeaders() });
-      if (!r.ok) throw new Error(await extractError(r, 'Failed to join group'));
+    let toastTimer;
+    function toast(text) {
+      const el = $('toast');
+      // Reopen so the toast sits above a dialog that was opened after it.
+      if (el.matches(':popover-open')) el.hidePopover();
+      el.showPopover();
+      el.textContent = text;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.hidePopover(), 4000);
     }
 
-    async function fetchMessages(id) {
-      const r = await fetch(`/groups/${id}/messages`, { headers: authHeaders() });
-      if (!r.ok) throw new Error(await extractError(r, 'Failed to load messages'));
-      return r.json();
+    // ── API ───────────────────────────────────────────────────────────────────
+
+    async function api(path, body) {
+      // Headers only carry Latin-1, so the name is percent-encoded; the server decodes it.
+      const options = { headers: { 'X-User-Id': encodeURIComponent(currentUser) } };
+      if (body !== undefined) {
+        options.method = 'POST';
+        options.headers['Content-Type'] = 'application/json';
+        options.body = JSON.stringify(body);
+      }
+      let r;
+      try { r = await fetch(path, options); }
+      catch { throw new Error('Could not reach the server. Check that it is running.'); }
+      if (!r.ok) {
+        const data  = await r.json().catch(() => ({}));
+        const error = new Error(data.error || `The server answered with an error (${r.status}).`);
+        error.status = r.status;
+        throw error;
+      }
+      return r.status === 204 ? null : r.json();
     }
 
-    async function postMessage(id, body) {
-      const r = await fetch(`/groups/${id}/messages`, {
-        method: 'POST',
-        headers: authHeaders(),
-        body: JSON.stringify({ body }),
-      });
-      if (!r.ok) throw new Error(await extractError(r, 'Failed to send message'));
-      return r.json();
+    // ── Group list ────────────────────────────────────────────────────────────
+
+    function groupRow(g) {
+      const last    = g.last_message;
+      const preview = last
+        ? `${last.user_identifier === currentUser ? 'You' : last.user_identifier}: ${last.body}`
+        : g.is_member ? 'No messages yet' : plural(g.member_count, 'member');
+      const classes = ['group-row', 'tinted', g.is_member ? '' : 'outside', g.unread_count ? 'unread' : ''];
+      return `
+        <a class="${classes.join(' ')}" href="#group-${g.id}" style="--hue:${hueOf(g.id)}"
+           aria-current="${openChat?.id === g.id}">
+          <span class="tile" aria-hidden="true">${escapeHtml(initial(g.name))}</span>
+          <span>
+            <span class="name">${escapeHtml(g.name)}</span>
+            <span class="preview">${escapeHtml(preview)}</span>
+          </span>
+          <span class="side">
+            ${last ? `<span>${shortDate(parseDate(last.created_at))}</span>` : ''}
+            ${g.unread_count ? `<span class="badge">${g.unread_count > 99 ? '99+' : g.unread_count}<span class="sr-only"> unread</span></span>` : ''}
+          </span>
+        </a>`;
     }
 
-    // ── Rendering ─────────────────────────────────────────────────────────────
+    let renderedList = '';
+    function renderGroups() {
+      if (!groups) return;
+      const query = fold($('search').value.trim());
+      const shown = groups.filter(g => fold(g.name).includes(query));
+      // Most recent conversation first; groups without messages keep the API order.
+      const mine   = shown.filter(g => g.is_member)
+        .sort((a, b) => (b.last_message?.id ?? 0) - (a.last_message?.id ?? 0));
+      const others = shown.filter(g => !g.is_member);
 
-    function renderGroups(groups) {
-      // Always update the cache when we have fresh data; never wipe it on error paths.
-      if (groups.length > 0 || cachedGroups.length === 0) {
-        cachedGroups = groups;
+      let html = '';
+      if (mine.length)   html += `<h2>Your groups</h2>${mine.map(groupRow).join('')}`;
+      if (others.length) html += `<h2>Groups you can join</h2>${others.map(groupRow).join('')}`;
+      if (!shown.length) {
+        html = groups.length
+          ? `<p class="list-note">No group matches “${escapeHtml($('search').value.trim())}”.</p>`
+          : '<p class="list-note">No groups yet. Create the first one with the plus button.</p>';
       }
 
-      const hasUser = !!getUserId();
-      const hint    = !hasUser
-        ? '<p style="color:var(--muted);font-size:0.85rem;margin-top:0.5rem;">Set your name above to join and send messages.</p>'
-        : '';
+      const unread = groups.reduce((sum, g) => sum + g.unread_count, 0);
+      document.title = unread ? `(${unread}) Chat` : 'Chat';
 
-      if (groups.length === 0) {
-        groupListEl.innerHTML = '<p style="color:var(--muted);font-size:0.9rem;">No groups yet. Create one above.</p>' + hint;
+      if (html === renderedList) return; // keep keyboard focus when nothing changed
+      const focused = document.activeElement?.closest?.('.group-row')?.getAttribute('href');
+      $('groupList').innerHTML = renderedList = html;
+      if (focused) $('groupList').querySelector(`[href="${focused}"]`)?.focus();
+    }
+
+    async function loadGroups() {
+      const user = currentUser;
+      const list = await api('/groups');
+      if (user !== currentUser) return;
+      groups = list;
+      renderGroups();
+      syncOpenGroup();
+    }
+
+    /** Keep the open chat in step with the list: member count, and joining or leaving in another tab. */
+    function syncOpenGroup() {
+      if (!openChat) return;
+      const g = groups.find(x => x.id === openChat.id);
+      if (!g) return;
+      if (g.is_member !== openChat.isMember) { openGroup(g.id); return; }
+      $('chatMeta').textContent = plural(g.member_count, 'member');
+    }
+
+    // ── Opening a group ───────────────────────────────────────────────────────
+
+    /** The address decides what is open, so reload and the phone's back button work. */
+    function route() {
+      const id = Number(location.hash.match(/^#group-(\d+)$/)?.[1]);
+      if (groups?.some(g => g.id === id)) openGroup(id);
+      else closeGroup();
+    }
+
+    function saveDraft() {
+      if (openChat) drafts.set(openChat.id, $('messageInput').value);
+    }
+
+    function closeGroup() {
+      saveDraft();
+      openChat = null;
+      $('app').classList.remove('in-chat');
+      for (const id of ['chatHead', 'joinPane', 'messages', 'composer', 'jumpBtn']) $(id).hidden = true;
+      $('noSelection').hidden = false;
+      updateThemeColor();
+      renderGroups();
+    }
+
+    async function openGroup(id) {
+      saveDraft();
+      const g    = groups.find(x => x.id === id);
+      const mine = openChat = { id, name: g.name, isMember: g.is_member, messages: null, pending: [], hasOlder: false, syncedTo: 0, readUpTo: 0 };
+
+      $('app').classList.add('in-chat');
+      $('chat').style.setProperty('--hue', hueOf(id));
+      $('detailsDialog').style.setProperty('--hue', hueOf(id));
+      $('noSelection').hidden = true;
+      $('chatHead').hidden    = false;
+      $('jumpBtn').hidden     = true;
+      $('chatTitle').textContent = g.name;
+      $('chatMeta').textContent  = plural(g.member_count, 'member');
+      $('detailsBtn').hidden  = !g.is_member;
+      $('joinPane').hidden    = g.is_member;
+      $('messages').hidden    = !g.is_member;
+      $('composer').hidden    = !g.is_member;
+      $('messageInput').value = drafts.get(id) ?? '';
+      updateThemeColor();
+      renderGroups();
+
+      if (!g.is_member) {
+        $('joinTitle').textContent = `You are not in ${g.name}`;
         return;
       }
-
-      groupListEl.innerHTML = groups.map(g => `
-        <div class="group-card ${g.id === selectedGroupId ? 'active' : ''}"
-             data-id="${g.id}" data-name="${escapeHtml(g.name)}">
-          <div class="name">${escapeHtml(g.name)}</div>
-          <div class="meta">id ${g.id}</div>
-        </div>
-      `).join('') + hint;
-
-      groupListEl.querySelectorAll('.group-card').forEach(el => {
-        el.addEventListener('click', () => selectGroup(Number(el.dataset.id), el.dataset.name));
-      });
-    }
-
-    function renderMessages(list) {
-      chatTitleEl.textContent = currentGroupName;
-      // API returns newest-first; reverse so oldest appears at the top.
-      messagesEl.innerHTML = list.slice().reverse().map(m => {
-        const isSelf = m.user_identifier === getUserId();
-        return `<div class="msg ${isSelf ? 'self' : 'other'}">
-          <div class="who">${escapeHtml(m.user_identifier)}</div>
-          <div>${escapeHtml(m.body)}</div>
-        </div>`;
-      }).join('');
-      messagesEl.scrollTop = messagesEl.scrollHeight;
-    }
-
-    // ── Group selection & polling ─────────────────────────────────────────────
-
-    async function selectGroup(id, name) {
-      if (!getUserId()) {
-        showError('Enter your name and click Set first');
-        return;
-      }
-
-      // Cancel any in-flight poll for the previous group.
-      clearInterval(pollTimer);
-      pollTimer      = null;
-      activeSessionId++;
-      const mySession = activeSessionId;
-
-      selectedGroupId  = id;
-      currentGroupName = name || `Group ${id}`;
-
-      // Update sidebar highlight immediately.
-      document.querySelectorAll('.group-card').forEach(c => {
-        c.classList.toggle('active', Number(c.dataset.id) === id);
-      });
-
-      chatActiveEl.classList.add('visible');
-      placeholderEl.style.display = 'none';
-      chatTitleEl.textContent     = currentGroupName;
-      messagesEl.innerHTML        = '<p class="messages-loading">Loading messages…</p>';
+      resizeComposer();
+      $('messagesInner').innerHTML = '<p class="day">Loading messages…</p>';
+      if (matchMedia('(hover: hover)').matches) $('messageInput').focus();
 
       try {
-        // Join is idempotent — safe to call every time.
-        await joinGroup(id);
-        // Guard: if the user switched groups while awaiting, abort.
-        if (activeSessionId !== mySession) return;
-        const list = await fetchMessages(id);
-        if (activeSessionId !== mySession) return;
-        renderMessages(list);
+        await refreshMessages();
       } catch (e) {
-        if (activeSessionId === mySession) showError(e.message);
+        if (openChat === mine && !mine.messages) {
+          $('messagesInner').innerHTML = '<p class="day">Messages could not be loaded. Trying again shortly.</p>';
+          toast(e.message);
+        }
+      }
+    }
+
+    // ── Messages ──────────────────────────────────────────────────────────────
+
+    const isAtBottom = () => {
+      const el = $('messages');
+      return el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    };
+    const scrollToBottom = () => { $('messages').scrollTop = $('messages').scrollHeight; };
+
+    function addMessages(chat, list) {
+      chat.messages.push(...list);
+      chat.messages.sort((a, b) => a.id - b.id);
+    }
+
+    async function refreshMessages() {
+      const mine = openChat;
+      const page = (await api(`/groups/${mine.id}/messages?limit=${PAGE_SIZE}`)).reverse();
+      // While a message is being sent, its own response updates the list.
+      if (openChat !== mine || mine.pending.length) return;
+
+      const first   = mine.messages === null;
+      const known   = new Set(mine.messages?.map(m => m.id));
+      const oldest  = mine.messages?.[0]?.id ?? 0;
+      const fresh   = page.filter(m => !known.has(m.id) && m.id > oldest);
+      const hasGap  = page.length === PAGE_SIZE && page[0].id > mine.syncedTo;
+      mine.syncedTo = page.at(-1)?.id ?? 0;
+      if (first || hasGap) {
+        // First load, or more arrived than one page holds: start over so no gap is hidden.
+        mine.messages = page;
+        mine.hasOlder = page.length === PAGE_SIZE;
+      } else if (fresh.length) {
+        addMessages(mine, fresh);
+      } else {
+        markRead();
         return;
       }
 
-      // Start polling — only update if this session is still active.
-      pollTimer = setInterval(async () => {
-        if (activeSessionId !== mySession) {
-          clearInterval(pollTimer);
-          return;
-        }
+      const stick = first || isAtBottom();
+      renderMessages();
+      if (stick) scrollToBottom();
+      else $('jumpBtn').hidden = false;
+      if (!first) {
+        $('announcer').textContent = fresh
+          .filter(m => m.user_identifier !== currentUser)
+          .map(m => `${m.user_identifier}: ${m.body}`).join('. ');
+      }
+      markRead();
+    }
+
+    async function loadOlder() {
+      const mine = openChat;
+      if (!mine?.hasOlder || mine.loadingOlder) return;
+      mine.loadingOlder = true;
+      try {
+        const page = await api(`/groups/${mine.id}/messages?limit=${PAGE_SIZE}&before_id=${mine.messages[0].id}`);
+        if (openChat !== mine) return;
+        mine.messages.unshift(...page.reverse());
+        mine.hasOlder = page.length === PAGE_SIZE;
+        // Keep the message the reader was looking at in place.
+        const el         = $('messages');
+        const fromBottom = el.scrollHeight - el.scrollTop;
+        renderMessages();
+        el.scrollTop = el.scrollHeight - fromBottom;
+      } catch (e) {
+        if (openChat === mine) toast(e.message);
+      } finally {
+        mine.loadingOlder = false;
+      }
+    }
+
+    function renderMessages() {
+      const { messages, pending, hasOlder } = openChat;
+      const now  = new Date();
+      const list = [
+        ...messages.map(m => ({ who: m.user_identifier, body: m.body, at: parseDate(m.created_at) })),
+        ...pending.map(body => ({ who: currentUser, body, at: now, sending: true })),
+      ];
+      const joined = (a, b) => a && b && a.who === b.who && b.at - a.at < BURST_MS
+        && a.at.toDateString() === b.at.toDateString();
+
+      let html = hasOlder ? '<button type="button" class="btn quiet older" id="olderBtn">Load earlier messages</button>' : '';
+      if (!list.length) html = '<p class="day">No messages yet. Say hello.</p>';
+      list.forEach((m, i) => {
+        const prev  = list[i - 1];
+        const self  = m.who === currentUser;
+        const first = !joined(prev, m);
+        const last  = !joined(m, list[i + 1]);
+        if (!prev || prev.at.toDateString() !== m.at.toDateString()) html += `<h3 class="day">${dayOf(m.at)}</h3>`;
+        if (first && !self) html += `<div class="who">${escapeHtml(m.who)}</div>`;
+        const stamp = m.sending
+          ? '<span class="state">Sending…</span>'
+          : `<time datetime="${m.at.toISOString()}">${timeOf(m.at)}</time>`;
+        html += `<div class="msg ${self ? 'self' : ''} ${first ? 'first' : ''} ${last ? 'last' : ''}">`
+          + `${self ? '<span class="sr-only">You: </span>' : ''}${escapeHtml(m.body)}${stamp}</div>`;
+      });
+      $('messagesInner').innerHTML = html;
+    }
+
+    /** Tell the server what has been seen, but only when the newest message is really on screen. */
+    function markRead() {
+      const mine   = openChat;
+      const newest = mine?.messages?.at(-1)?.id ?? 0;
+      if (!newest || newest <= mine.readUpTo || document.hidden || !isAtBottom()) return;
+      mine.readUpTo = newest;
+      const g = groups.find(x => x.id === mine.id);
+      if (g?.unread_count) { g.unread_count = 0; renderGroups(); }
+      api(`/groups/${mine.id}/read`, { message_id: newest }).catch(() => { mine.readUpTo = 0; });
+    }
+
+    // ── Sending ───────────────────────────────────────────────────────────────
+
+    function resizeComposer() {
+      const el = $('messageInput');
+      el.style.height = 'auto';
+      el.style.height = `${el.scrollHeight + 2}px`;
+    }
+
+    function sendMessage() {
+      const mine = openChat;
+      const text = $('messageInput').value.trim();
+      if (!text || !mine?.messages) return;
+      $('messageInput').value = '';
+      resizeComposer();
+      $('messageInput').focus();
+
+      // Show the message at once; the queue keeps quick messages in the order they were typed.
+      mine.pending.push(text);
+      renderMessages();
+      scrollToBottom();
+      const user = currentUser;
+      sendQueue = sendQueue.then(async () => {
+        if (user !== currentUser) return;
         try {
-          const list = await fetchMessages(id);
-          if (activeSessionId === mySession) renderMessages(list);
-        } catch (_) {
-          // Silently ignore transient poll errors.
+          const saved = await api(`/groups/${mine.id}/messages`, { body: text });
+          mine.pending.shift();
+          addMessages(mine, [saved]);
+          if (openChat === mine) {
+            renderMessages();
+            scrollToBottom();
+            // Fetch what others wrote in between before marking the chat as read.
+            await refreshMessages().catch(() => {});
+          }
+        } catch (e) {
+          mine.pending.shift();
+          if (openChat === mine) {
+            renderMessages();
+            // Give the text back so nothing typed is lost.
+            $('messageInput').value = [text, $('messageInput').value].filter(Boolean).join('\n');
+            resizeComposer();
+          } else {
+            drafts.set(mine.id, [text, drafts.get(mine.id)].filter(Boolean).join('\n'));
+          }
+          toast(`Message not sent. ${e.message}`);
         }
-      }, POLL_INTERVAL_MS);
+        loadGroups().catch(() => {});
+      });
     }
 
-    // ── Send message ──────────────────────────────────────────────────────────
+    // ── User and theme ────────────────────────────────────────────────────────
 
-    sendBtn.addEventListener('click', async () => {
-      const text = messageInputEl.value.trim();
-      if (!text || selectedGroupId === null || !getUserId()) return;
+    function updateThemeColor() {
+      const source = openChat ? getComputedStyle($('chatHead')).backgroundColor : getComputedStyle(document.body).backgroundColor;
+      document.querySelector('meta[name="theme-color"]').content = source;
+    }
 
-      const groupId         = selectedGroupId;
-      const mySession       = activeSessionId;
-      messageInputEl.value  = '';
-      sendBtn.disabled      = true;
-      const optimisticId    = `opt-${Date.now()}`;
+    function showApp() {
+      $('welcome').hidden = !!currentUser;
+      $('app').hidden     = !currentUser;
+      $('meName').textContent = currentUser;
+      if (!currentUser) $('welcomeName').focus();
+    }
 
-      // Optimistic UI: show message immediately with a unique id.
-      messagesEl.insertAdjacentHTML('beforeend', `
-        <div class="msg self" data-optimistic="${optimisticId}">
-          <div class="who">${escapeHtml(getUserId())}</div>
-          <div>${escapeHtml(text)}</div>
-        </div>
-      `);
-      messagesEl.scrollTop = messagesEl.scrollHeight;
-
-      try {
-        await postMessage(groupId, text);
-        const list = await fetchMessages(groupId);
-        // Guard: the user may have switched groups while the message was being sent.
-        if (activeSessionId === mySession) renderMessages(list);
-      } catch (e) {
-        // Remove only the specific optimistic message that failed.
-        const optimistic = messagesEl.querySelector(`[data-optimistic="${optimisticId}"]`);
-        if (optimistic) optimistic.remove();
-        showError(e.message);
-      } finally {
-        sendBtn.disabled = false;
-        messageInputEl.focus();
-      }
-    });
-
-    messageInputEl.addEventListener('keydown', e => {
-      if (e.key === 'Enter' && !e.shiftKey) sendBtn.click();
-    });
-
-    // ── Set user ──────────────────────────────────────────────────────────────
-
-    setUserBtn.addEventListener('click', () => {
-      const name = userIdEl.value.trim();
-      if (!name) { showError('Enter a name'); return; }
-      currentUser = name;
+    async function setUser(name) {
+      openChat = null; // drop the previous user's chat without saving their draft
+      drafts.clear();
+      $('messageInput').value = '';
+      groups       = null;
+      renderedList = '';
+      currentUser  = name;
       localStorage.setItem('chatUserId', name);
-      // Re-render group list to show/hide the "set your name" hint.
-      renderGroups(cachedGroups);
-      // Reopen the current group so the new user joins it and sees their own messages.
-      if (selectedGroupId !== null) selectGroup(selectedGroupId, currentGroupName);
+      showApp();
+      await start();
+    }
+
+    function openDialog(id) { $(id).showModal(); }
+
+    document.querySelectorAll('dialog').forEach(dialog => {
+      dialog.addEventListener('click', e => {
+        if (e.target === dialog && !isInside(dialog, e)) dialog.close();
+        if (e.target.closest('[data-close]')) dialog.close();
+      });
+    });
+    function isInside(el, e) {
+      const r = el.getBoundingClientRect();
+      return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    }
+
+    // ── Events ────────────────────────────────────────────────────────────────
+
+    $('welcomeForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = $('welcomeName').value.trim();
+      if (name) setUser(name);
     });
 
-    // ── Create group ──────────────────────────────────────────────────────────
+    $('meBtn').addEventListener('click', () => {
+      $('nameInput').value = currentUser;
+      const theme = document.documentElement.dataset.theme || '';
+      $('themes').querySelector(`[value="${theme}"]`).checked = true;
+      openDialog('meDialog');
+    });
 
-    createGroupBtn.addEventListener('click', async () => {
-      const name = newGroupNameEl.value.trim();
-      if (!name)        { showError('Enter a group name'); return; }
-      if (!getUserId()) { showError('Enter your name and click Set first'); return; }
+    $('nameForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = $('nameInput').value.trim();
+      if (!name) return;
+      $('meDialog').close();
+      if (name !== currentUser) setUser(name);
+    });
 
-      createGroupBtn.disabled = true;
+    $('themes').addEventListener('change', e => {
+      if (e.target.value) {
+        document.documentElement.dataset.theme = e.target.value;
+        localStorage.setItem('chatTheme', e.target.value);
+      } else {
+        delete document.documentElement.dataset.theme;
+        localStorage.removeItem('chatTheme');
+      }
+      updateThemeColor();
+    });
+
+    $('newGroupBtn').addEventListener('click', () => openDialog('newGroupDialog'));
+    $('newGroupForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const name = $('newGroupName').value.trim();
+      if (!name) return;
+      $('createGroupBtn').disabled = true;
       try {
-        const r = await fetch('/groups', {
-          method: 'POST',
-          headers: authHeaders(),
-          body: JSON.stringify({ name }),
-        });
-        if (!r.ok) {
-          const data = await r.json().catch(() => ({}));
-          throw new Error(data.error || 'Failed to create group');
-        }
-        newGroupNameEl.value = '';
-        const groups = await fetchGroups();
-        renderGroups(groups);
-      } catch (e) {
-        showError(e.message);
+        const group = await api('/groups', { name });
+        await loadGroups();
+        $('newGroupDialog').close();
+        $('newGroupForm').reset();
+        $('search').value = '';
+        cameFromList  = true;
+        location.hash = `group-${group.id}`;
+      } catch (err) {
+        toast(err.message);
       } finally {
-        createGroupBtn.disabled = false;
+        $('createGroupBtn').disabled = false;
       }
     });
 
-    // ── Initial load ──────────────────────────────────────────────────────────
-
-    async function loadAndRenderGroups() {
+    $('joinBtn').addEventListener('click', async () => {
+      const id = openChat.id;
+      $('joinBtn').disabled = true;
       try {
-        const groups = await fetchGroups();
-        renderGroups(groups);
+        await api(`/groups/${id}/join`, {});
+        await loadGroups(); // notices the new membership and opens the chat
       } catch (e) {
-        // Keep existing cachedGroups intact; just show the error.
-        groupListEl.innerHTML = '<p style="color:var(--muted);font-size:0.9rem;">Could not load groups.</p>';
-        showError(e.message);
+        toast(e.message);
+      } finally {
+        $('joinBtn').disabled = false;
+      }
+    });
+
+    $('detailsBtn').addEventListener('click', async () => {
+      const mine = openChat;
+      $('detailsHeading').textContent = mine.name;
+      $('memberList').innerHTML = '<li class="hint">Loading members…</li>';
+      openDialog('detailsDialog');
+      try {
+        const members = await api(`/groups/${mine.id}/members`);
+        if (openChat !== mine) return;
+        $('memberList').innerHTML = members.map(m => `
+          <li class="member">
+            <span class="tile" aria-hidden="true">${escapeHtml(initial(m.identifier))}</span>
+            <span>${escapeHtml(m.identifier)}${m.identifier === currentUser ? ' <small>(you)</small>' : ''}</span>
+          </li>`).join('');
+      } catch (e) {
+        $('memberList').innerHTML = `<li class="hint">${escapeHtml(e.message)}</li>`;
+      }
+    });
+
+    $('leaveBtn').addEventListener('click', async () => {
+      const { id, name } = openChat;
+      $('leaveBtn').disabled = true;
+      try {
+        await api(`/groups/${id}/leave`, {});
+        $('detailsDialog').close();
+        await loadGroups(); // notices the change and shows the join screen
+        toast(`You left ${name}. You can join again at any time.`);
+      } catch (e) {
+        toast(e.message);
+      } finally {
+        $('leaveBtn').disabled = false;
+      }
+    });
+
+    $('groupList').addEventListener('click', e => { if (e.target.closest('.group-row')) cameFromList = true; });
+    $('backBtn').addEventListener('click', () => {
+      // Go back in history when we can, so the phone's back button does not reopen the chat.
+      if (cameFromList) history.back();
+      else location.hash = '';
+      cameFromList = false;
+    });
+
+    $('search').addEventListener('input', renderGroups);
+    $('composer').addEventListener('submit', e => { e.preventDefault(); sendMessage(); });
+    $('messageInput').addEventListener('input', resizeComposer);
+    $('messageInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMessage(); }
+    });
+    $('jumpBtn').addEventListener('click', scrollToBottom);
+    $('messagesInner').addEventListener('click', e => { if (e.target.id === 'olderBtn') loadOlder(); });
+    $('messages').addEventListener('scroll', () => {
+      if (isAtBottom()) { $('jumpBtn').hidden = true; markRead(); }
+      else if ($('messages').scrollTop < 80) loadOlder();
+    });
+
+    window.addEventListener('hashchange', route);
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', updateThemeColor);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+
+    // ── Start and polling ─────────────────────────────────────────────────────
+
+    async function start() {
+      try {
+        await loadGroups();
+        route();
+      } catch (e) {
+        $('groupList').innerHTML = '<p class="list-note">Groups could not be loaded. Trying again shortly.</p>';
+        toast(e.message);
       }
     }
 
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', loadAndRenderGroups);
-    } else {
-      loadAndRenderGroups();
+    async function poll() {
+      if (!currentUser) return;
+      if (!groups) { start(); return; }
+      try {
+        await loadGroups();
+        if (openChat?.isMember) await refreshMessages();
+      } catch {
+        // Ignore short network errors; the next poll tries again.
+      }
     }
+
+    showApp();
+    if (currentUser) start();
+    setInterval(poll, POLL_INTERVAL_MS);
   </script>
 </body>
 </html>
