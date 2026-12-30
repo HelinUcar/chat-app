@@ -23,6 +23,13 @@ final class GroupsController
         private MessageService $messageService,
     ) {}
 
+    /** GET /groups — public; with X-User-Id it also reports that user's membership and unread counts */
+    public function index(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $user = $request->getAttribute('user');
+        return $this->json($response, $this->groupService->listAll($user === null ? null : (int) $user['id']));
+    }
+
     /** POST /groups — requires X-User-Id */
     public function create(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
@@ -54,6 +61,51 @@ final class GroupsController
         return $this->json($response, $group);
     }
 
+    /** POST /groups/{id}/leave — requires X-User-Id */
+    public function leave(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $user = $request->getAttribute('user');
+        try {
+            $group = $this->groupService->leave((int) $args['id'], (int) $user['id']);
+        } catch (GroupNotFoundException) {
+            return $this->json($response->withStatus(404), ['error' => 'Group not found']);
+        }
+        return $this->json($response, $group);
+    }
+
+    /** GET /groups/{id}/members — requires X-User-Id and membership */
+    public function listMembers(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $user = $request->getAttribute('user');
+        try {
+            $members = $this->groupService->listMembers((int) $args['id'], (int) $user['id']);
+        } catch (GroupNotFoundException) {
+            return $this->json($response->withStatus(404), ['error' => 'Group not found']);
+        } catch (NotMemberException) {
+            return $this->json($response->withStatus(403), ['error' => 'Not a member of this group']);
+        }
+        return $this->json($response, $members);
+    }
+
+    /** POST /groups/{id}/read — requires X-User-Id and membership */
+    public function markRead(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $messageId = ($request->getParsedBody() ?? [])['message_id'] ?? null;
+        if (!is_int($messageId) || $messageId < 1) {
+            return $this->json($response->withStatus(400), ['error' => "'message_id' must be a positive integer"]);
+        }
+
+        $user = $request->getAttribute('user');
+        try {
+            $this->groupService->markRead((int) $args['id'], (int) $user['id'], $messageId);
+        } catch (GroupNotFoundException) {
+            return $this->json($response->withStatus(404), ['error' => 'Group not found']);
+        } catch (NotMemberException) {
+            return $this->json($response->withStatus(403), ['error' => 'Not a member of this group']);
+        }
+        return $response->withStatus(204);
+    }
+
     /** GET /groups/{id}/messages — requires X-User-Id and membership */
     public function listMessages(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
     {
@@ -61,9 +113,10 @@ final class GroupsController
         $params = $request->getQueryParams();
         $limit  = min(200, max(1, (int) ($params['limit'] ?? 100)));
         $offset = max(0, (int) ($params['offset'] ?? 0));
+        $before = isset($params['before_id']) ? (int) $params['before_id'] : null;
 
         try {
-            $messages = $this->messageService->listInGroup((int) $args['id'], (int) $user['id'], $limit, $offset);
+            $messages = $this->messageService->listInGroup((int) $args['id'], (int) $user['id'], $limit, $offset, $before);
         } catch (GroupNotFoundException) {
             return $this->json($response->withStatus(404), ['error' => 'Group not found']);
         } catch (NotMemberException) {

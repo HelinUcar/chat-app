@@ -25,15 +25,27 @@ final class UserRepository
         return $row ?: null;
     }
 
+    /** Find user by identifier without creating one; returns null if not found. */
+    public function findByIdentifier(string $identifier): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT id, identifier, created_at FROM users WHERE identifier = ?');
+        $stmt->execute([$identifier]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
+
     /**
      * Find or create user by identifier (e.g. token or username); returns user row.
      *
-     * @throws InvalidArgumentException if identifier is empty or exceeds the max length
+     * @throws InvalidArgumentException if identifier is empty or is not valid UTF-8, or exceeds the max length
      */
     public function findOrCreateByIdentifier(string $identifier): array
     {
         if ($identifier === '') {
             throw new InvalidArgumentException('User identifier must not be empty');
+        }
+        if (!mb_check_encoding($identifier, 'UTF-8')) {
+            throw new InvalidArgumentException('User identifier must be valid UTF-8');
         }
         if (mb_strlen($identifier) > self::MAX_IDENTIFIER_LENGTH) {
             throw new InvalidArgumentException(
@@ -41,11 +53,9 @@ final class UserRepository
             );
         }
 
-        $stmt = $this->pdo->prepare('SELECT id, identifier, created_at FROM users WHERE identifier = ?');
-        $stmt->execute([$identifier]);
-        $row = $stmt->fetch();
-        if ($row) {
-            return $row;
+        $user = $this->findByIdentifier($identifier);
+        if ($user !== null) {
+            return $user;
         }
 
         $this->pdo->prepare('INSERT INTO users (identifier) VALUES (?)')->execute([$identifier]);

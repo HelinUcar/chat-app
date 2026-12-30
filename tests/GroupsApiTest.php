@@ -230,4 +230,150 @@ final class GroupsApiTest extends TestCase
             $this->assertSame($visible, str_contains((string) $response->getBody(), 'secret'), "APP_DEBUG={$value}");
         }
     }
+
+    // ── Group list details ────────────────────────────────────────────────────
+
+    /** Decoded JSON body of a request that is expected to succeed. */
+    private function getJson(string $path, ?string $userId = null): array
+    {
+        [$pathOnly, $query] = array_pad(explode('?', $path, 2), 2, '');
+        parse_str($query, $params);
+        $request = (new ServerRequestFactory())->createServerRequest('GET', $pathOnly)->withQueryParams($params);
+        if ($userId !== null) {
+            $request = $request->withHeader('X-User-Id', $userId);
+        }
+        $response = App::create()->handle($request);
+        $this->assertSame(200, $response->getStatusCode());
+        return json_decode((string) $response->getBody(), true);
+    }
+
+    private function send(int $groupId, string $user, string $text): int
+    {
+        $response = $this->request('POST', "/groups/{$groupId}/messages", $user, json_encode(['body' => $text]));
+        $this->assertSame(201, $response->getStatusCode());
+        return json_decode((string) $response->getBody(), true)['id'];
+    }
+
+    public function test_group_list_counts_unread_messages_from_others(): void
+    {
+        $id = $this->createGroup(self::USER_ALICE, 'Unread')['id'];
+        $this->send($id, self::USER_ALICE, 'before bob joined');
+        $this->request('POST', "/groups/{$id}/join", self::USER_BOB);
+        $this->assertSame(0, $this->getJson('/groups', self::USER_BOB)[0]['unread_count']);
+
+        $first = $this->send($id, self::USER_ALICE, 'one');
+        $this->send($id, self::USER_ALICE, 'two');
+        $group = $this->getJson('/groups', self::USER_BOB)[0];
+        $this->assertSame(2, $group['unread_count']);
+        $this->assertSame(2, $group['member_count']);
+        $this->assertTrue($group['is_member']);
+        $this->assertSame('two', $group['last_message']['body']);
+        $this->assertSame(0, $this->getJson('/groups', self::USER_ALICE)[0]['unread_count'], 'own messages are never unread');
+
+        $read = $this->request('POST', "/groups/{$id}/read", self::USER_BOB, json_encode(['message_id' => $first]));
+        $this->assertSame(204, $read->getStatusCode());
+        $this->assertSame(1, $this->getJson('/groups', self::USER_BOB)[0]['unread_count']);
+    }
+
+    public function test_group_list_hides_messages_from_non_members(): void
+    {
+        $id = $this->createGroup(self::USER_ALICE, 'Quiet')['id'];
+        $this->send($id, self::USER_ALICE, 'secret');
+
+        foreach ([null, self::USER_BOB] as $user) {
+            $group = $this->getJson('/groups', $user)[0];
+            $this->assertFalse($group['is_member']);
+            $this->assertSame(0, $group['unread_count']);
+            $this->assertNull($group['last_message']);
+            $this->assertSame(1, $group['member_count']);
+        }
+    }
+
+    public function test_listing_groups_does_not_create_a_user(): void
+    {
+        $this->getJson('/groups', 'visitor');
+        $this->assertSame(0, Database::get()->query('SELECT COUNT(*) FROM users')->fetchColumn());
+    }
+
+    // ── Read marker ───────────────────────────────────────────────────────────
+
+    public function test_read_marker_never_moves_back_or_past_the_newest_message(): void
+    {
+        $id = $this->createGroup(self::USER_ALICE, 'Marker')['id'];
+        $this->request('POST', "/groups/{$id}/join", self::USER_BOB);
+        $first = $this->send($id, self::USER_ALICE, 'one');
+        $this->send($id, self::USER_ALICE, 'two');
+
+        $this->request('POST', "/groups/{$id}/read", self::USER_BOB, '{"message_id":99999}');
+        $this->request('POST', "/groups/{$id}/read", self::USER_BOB, json_encode(['message_id' => $first]));
+        $this->assertSame(0, $this->getJson('/groups', self::USER_BOB)[0]['unread_count']);
+
+        $this->send($id, self::USER_ALICE, 'three');
+        $this->assertSame(1, $this->getJson('/groups', self::USER_BOB)[0]['unread_count']);
+    }
+
+    public function test_mark_read_validates_input_and_membership(): void
+    {
+        $id = $this->createGroup(self::USER_ALICE, 'Strict')['id'];
+        foreach (['{}', '{"message_id":"1"}', '{"message_id":0}'] as $body) {
+            $this->assertSame(400, $this->request('POST', "/groups/{$id}/read", self::USER_ALICE, $body)->getStatusCode());
+        }
+        $this->assertSame(403, $this->request('POST', "/groups/{$id}/read", self::USER_BOB, '{"message_id":1}')->getStatusCode());
+        $this->assertSame(404, $this->request('POST', '/groups/9999/read', self::USER_BOB, '{"message_id":1}')->getStatusCode());
+    }
+
+    // ── Members and leaving ───────────────────────────────────────────────────
+
+    public function test_members_are_listed_in_join_order_for_members_only(): void
+    {
+        $id = $this->createGroup(self::USER_ALICE, 'People')['id'];
+        $this->assertSame(403, $this->request('GET', "/groups/{$id}/members", self::USER_BOB)->getStatusCode());
+        $this->assertSame(404, $this->request('GET', '/groups/9999/members', self::USER_BOB)->getStatusCode());
+
+        $this->request('POST', "/groups/{$id}/join", self::USER_BOB);
+        $members = $this->getJson("/groups/{$id}/members", self::USER_BOB);
+        $this->assertSame([self::USER_ALICE, self::USER_BOB], array_column($members, 'identifier'));
+    }
+
+    public function test_leaving_removes_access_but_keeps_messages(): void
+    {
+        $id = $this->createGroup(self::USER_ALICE, 'Leavers')['id'];
+        $this->request('POST', "/groups/{$id}/join", self::USER_BOB);
+        $this->send($id, self::USER_BOB, 'bye');
+
+        $this->assertSame(200, $this->request('POST', "/groups/{$id}/leave", self::USER_BOB)->getStatusCode());
+        $this->assertSame(200, $this->request('POST', "/groups/{$id}/leave", self::USER_BOB)->getStatusCode(), 'idempotent');
+        $this->assertSame(404, $this->request('POST', '/groups/9999/leave', self::USER_BOB)->getStatusCode());
+
+        $this->assertSame(403, $this->request('GET', "/groups/{$id}/messages", self::USER_BOB)->getStatusCode());
+        $this->assertSame(['bye'], array_column($this->getJson("/groups/{$id}/messages", self::USER_ALICE), 'body'));
+    }
+
+    // ── Loading older messages ────────────────────────────────────────────────
+
+    public function test_before_id_returns_only_older_messages(): void
+    {
+        $id  = $this->createGroup(self::USER_ALICE, 'History')['id'];
+        $ids = array_map(fn (string $text): int => $this->send($id, self::USER_ALICE, $text), ['1', '2', '3', '4']);
+
+        $page = $this->getJson("/groups/{$id}/messages?limit=2&before_id={$ids[3]}", self::USER_ALICE);
+        $this->assertSame(['3', '2'], array_column($page, 'body'));
+        $page = $this->getJson("/groups/{$id}/messages?limit=2&before_id={$ids[1]}", self::USER_ALICE);
+        $this->assertSame(['1'], array_column($page, 'body'));
+    }
+
+    // ── User names outside ASCII ──────────────────────────────────────────────
+
+    public function test_percent_encoded_user_name_is_decoded(): void
+    {
+        $id = $this->createGroup(rawurlencode('Doğukan'), 'Türkçe')['id'];
+        $this->send($id, rawurlencode('Doğukan'), 'Merhaba');
+        $this->assertSame('Doğukan', $this->getJson("/groups/{$id}/messages", rawurlencode('Doğukan'))[0]['user_identifier']);
+    }
+
+    public function test_user_name_that_is_not_utf8_returns_400(): void
+    {
+        $response = $this->request('POST', '/groups', '%FF', '{"name":"Test"}');
+        $this->assertSame(400, $response->getStatusCode());
+    }
 }

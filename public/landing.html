@@ -4,141 +4,132 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chat API</title>
+  <script>
+    // Same saved theme as the chat page; without one the page follows the device.
+    const savedTheme = localStorage.getItem('chatTheme');
+    if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
   <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: 'DM Sans', system-ui, sans-serif;
-      background: #f5f0eb;
-      color: #2c2825;
-      min-height: 100vh;
-      padding: 2rem 1rem;
+    :root {
+      color-scheme: light dark;
+      --surface: light-dark(#ffffff, #14161c);
+      --raised: light-dark(#eef0f4, #22262f);
+      --border: light-dark(#dcdfe6, #2c303b);
+      --text: light-dark(#1b1f2a, #e8eaf0);
+      --muted: light-dark(#5b6170, #a0a6b5);
+      --get: light-dark(oklch(0.44 0.11 160), oklch(0.82 0.09 160));
+      --post: light-dark(oklch(0.44 0.11 268), oklch(0.82 0.09 268));
+      --danger: light-dark(#b3261e, #ff9a90);
+      --mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
     }
-    .wrap { max-width: 720px; margin: 0 auto; }
-    h1 { margin: 0 0 0.25rem 0; font-size: 1.6rem; font-weight: 600; }
-    .sub { color: #6b6560; font-size: 0.95rem; margin-bottom: 1.5rem; }
-    .base-url { font-size: 0.85rem; color: #6b6560; background: #e8e4df; padding: 0.35rem 0.6rem; border-radius: 6px; margin-bottom: 1.5rem; word-break: break-all; }
-    section { margin-bottom: 2rem; }
-    section h2 { font-size: 1.1rem; font-weight: 600; margin: 0 0 0.75rem 0; color: #2c2825; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-    th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid #e5ddd5; vertical-align: top; }
-    th { font-weight: 500; color: #6b6560; }
-    .method { font-weight: 600; }
-    .method.get { color: #2d6a4f; }
-    .method.post { color: #c45c3e; }
-    .try-box { background: #fff; border: 1px solid #e5ddd5; border-radius: 10px; padding: 1rem; }
-    .try-row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.75rem; }
-    .try-row label { font-size: 0.9rem; }
-    .try-row input { padding: 0.4rem 0.6rem; border: 1px solid #e5ddd5; border-radius: 6px; font: inherit; width: 160px; }
-    .btn { padding: 0.45rem 0.9rem; border: none; border-radius: 6px; font: inherit; font-weight: 500; cursor: pointer; background: #c45c3e; color: #fff; }
-    .btn:hover { background: #a84d32; }
-    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    .api-result { margin-top: 0.75rem; background: #2c2825; color: #e8e4df; padding: 0.75rem 1rem; border-radius: 8px; font-size: 0.85rem; overflow-x: auto; white-space: pre-wrap; word-break: break-word; min-height: 2.5rem; }
-    .api-result.empty { color: #6b6560; }
-    .api-result.err { color: #e8a598; }
-    .examples h3 { font-size: 0.95rem; margin: 1rem 0 0.4rem 0; }
-    .examples pre { background: #2c2825; color: #e8e4df; padding: 0.75rem 1rem; border-radius: 8px; font-size: 0.8rem; overflow-x: auto; margin: 0 0 0.5rem 0; white-space: pre-wrap; word-break: break-all; }
-    .examples p { font-size: 0.85rem; color: #6b6560; margin: 0 0 0.5rem 0; }
-    .note { font-size: 0.8rem; color: #6b6560; margin: 0.25rem 0 0 0; }
-    .cta { display: inline-block; margin-top: 1rem; padding: 0.6rem 1.25rem; background: #c45c3e; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 500; }
-    .cta:hover { background: #a84d32; }
+    :root[data-theme="light"] { color-scheme: light; }
+    :root[data-theme="dark"] { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 3rem 1.25rem; font: 400 1rem/1.5 'Schibsted Grotesk', system-ui, sans-serif; background: var(--surface); color: var(--text); }
+    .wrap { max-width: 46rem; margin: 0 auto; }
+    h1, h2, h3, p, ul, pre { margin: 0; padding: 0; }
+    h1 { font-size: 2.5rem; line-height: 1.1; letter-spacing: -0.02em; }
+    h2 { font-size: 1.375rem; letter-spacing: -0.015em; margin-bottom: 0.75rem; }
+    h3 { font-size: 1rem; font-weight: 500; margin: 1.25rem 0 0.4rem; }
+    section { margin-top: 3rem; }
+    .lead { max-width: 38rem; margin: 0.75rem 0 1.5rem; color: var(--muted); font-size: 1.125rem; }
+    .muted { color: var(--muted); }
+    code, pre { font-family: var(--mono); font-size: 0.875em; }
+    code { overflow-wrap: anywhere; }
+    .btn { display: inline-grid; place-items: center; min-height: 2.75rem; padding: 0.5rem 1.1rem; border: 0; border-radius: 0.75rem; background: var(--text); color: var(--surface); font: inherit; font-weight: 500; text-decoration: none; cursor: pointer; }
+    .btn:hover { opacity: 0.88; }
+    .btn.quiet { background: var(--raised); color: var(--text); }
+    :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+    .endpoints { list-style: none; border-top: 1px solid var(--border); }
+    .endpoints li { display: grid; grid-template-columns: 3.5rem 15rem minmax(0, 1fr); gap: 0 1rem; align-items: baseline; padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
+    .method { font-family: var(--mono); font-size: 0.875rem; font-weight: 700; color: var(--get); }
+    .method.post { color: var(--post); }
+    pre { padding: 0.9rem 1.1rem; border-radius: 0.75rem; background: var(--raised); white-space: pre-wrap; overflow-wrap: anywhere; }
+    #apiResult { margin-top: 0.75rem; max-height: 24rem; overflow-y: auto; }
+    #apiResult.err { color: var(--danger); }
+    @media (max-width: 40rem) {
+      body { padding-top: 2rem; }
+      .endpoints li { grid-template-columns: 3.5rem minmax(0, 1fr); }
+      .endpoints li > :last-child { grid-column: 2; }
+    }
   </style>
 </head>
 <body>
-  <div class="wrap">
+  <main class="wrap">
     <h1>Chat API</h1>
-    <p class="sub">RESTful JSON API: create groups, join, send and list messages. Listing groups is public (no auth). For creating, joining and messaging you need the <code>X-User-Id</code> header (any username or token, max 255 chars).</p>
-    <div class="base-url" id="baseUrl">Base URL: …</div>
+    <p class="lead">A small JSON API for group chat: create and join groups, send messages, and keep track of what is unread.</p>
+    <a href="/chat" class="btn">Open the chat</a>
 
     <section>
       <h2>Endpoints</h2>
-      <table>
-        <thead><tr><th>Method</th><th>Path</th><th>Description</th></tr></thead>
-        <tbody>
-          <tr><td class="method get">GET</td><td>/health</td><td>Health check (no auth)</td></tr>
-          <tr><td class="method post">POST</td><td>/groups</td><td>Create group. Body: <code>{"name": "…"}</code>. Needs <code>X-User-Id</code></td></tr>
-          <tr><td class="method get">GET</td><td>/groups</td><td>List all groups (no auth)</td></tr>
-          <tr><td class="method get">GET</td><td>/groups/{id}/join</td><td>Join a group (idempotent). Needs <code>X-User-Id</code></td></tr>
-          <tr><td class="method post">POST</td><td>/groups/{id}/join</td><td>Join a group (idempotent). Needs <code>X-User-Id</code></td></tr>
-          <tr>
-            <td class="method get">GET</td>
-            <td>/groups/{id}/messages</td>
-            <td>
-              List messages (must be member). Needs <code>X-User-Id</code><br>
-              <span class="note">Query params: <code>?limit=100&amp;offset=0</code> (max limit: 200)</span>
-            </td>
-          </tr>
-          <tr><td class="method post">POST</td><td>/groups/{id}/messages</td><td>Send message. Body: <code>{"body": "…"}</code>. Needs <code>X-User-Id</code></td></tr>
-        </tbody>
-      </table>
+      <p class="muted" style="margin-bottom: 1rem">Base URL: <code id="baseUrl"></code>. Send your name in the <code>X-User-Id</code> header (max 255 characters, percent-encoded if it is not plain ASCII). It only names the user; there is no login. <code>/health</code> and <code>GET /groups</code> work without it.</p>
+      <ul class="endpoints">
+        <li><span class="method">GET</span><code>/health</code><span>Health check</span></li>
+        <li><span class="method">GET</span><code>/groups</code><span>List all groups. With <code>X-User-Id</code>, also shows your unread counts and the last message in groups you joined</span></li>
+        <li><span class="method post">POST</span><code>/groups</code><span>Create a group: <code>{"name": "…"}</code></span></li>
+        <li><span class="method post">POST</span><code>/groups/{id}/join</code><span>Join a group. Safe to repeat; also works with <code>GET</code></span></li>
+        <li><span class="method post">POST</span><code>/groups/{id}/leave</code><span>Leave a group. Safe to repeat; your messages stay</span></li>
+        <li><span class="method">GET</span><code>/groups/{id}/members</code><span>List members (members only)</span></li>
+        <li><span class="method">GET</span><code>/groups/{id}/messages</code><span>List messages, newest first (members only). <code>?limit=100</code> up to 200, with <code>offset</code> or <code>before_id</code> for older ones</span></li>
+        <li><span class="method post">POST</span><code>/groups/{id}/messages</code><span>Send a message (members only): <code>{"body": "…"}</code></span></li>
+        <li><span class="method post">POST</span><code>/groups/{id}/read</code><span>Mark messages as read up to one (members only): <code>{"message_id": 42}</code></span></li>
+      </ul>
     </section>
 
-    <section class="try-box">
-      <h2>Try it: list groups</h2>
-      <p style="font-size: 0.9rem; color: #6b6560; margin: 0 0 0.5rem 0;"><code>GET /groups</code> is public — no user name needed. Click the button to see all groups.</p>
-      <div class="try-row">
-        <button type="button" class="btn" id="tryGroupsBtn">List groups</button>
-      </div>
-      <div class="api-result empty" id="apiResult">Click "List groups" to see the response.</div>
+    <section>
+      <h2>Try it</h2>
+      <p class="muted" style="margin-bottom: 0.75rem"><code>GET /groups</code> is public, so you can call it from here.</p>
+      <button type="button" class="btn quiet" id="tryGroupsBtn">List groups</button>
+      <pre id="apiResult" aria-live="polite" hidden></pre>
     </section>
 
-    <section class="examples">
-      <h2>Example requests (curl)</h2>
-      <p style="font-size:0.85rem;color:#6b6560;">Replace <code>{id}</code> with the actual group id returned from <code>POST /groups</code> or <code>GET /groups</code>.</p>
+    <section>
+      <h2>curl examples</h2>
+      <p class="muted">Replace <code>{id}</code> with a group id from <code>GET /groups</code>.</p>
 
-      <h3>List groups (no auth)</h3>
-      <pre>curl -X GET "<span class="base"></span>/groups"</pre>
-
-      <h3>Create group</h3>
+      <h3>Create a group</h3>
       <pre>curl -X POST "<span class="base"></span>/groups" \
   -H "X-User-Id: alice" \
   -H "Content-Type: application/json" \
   -d '{"name":"Devs"}'</pre>
 
-      <h3>Join group</h3>
+      <h3>Join a group</h3>
       <pre>curl -X POST "<span class="base"></span>/groups/{id}/join" \
   -H "X-User-Id: bob"</pre>
 
-      <h3>Send message</h3>
+      <h3>Send a message</h3>
       <pre>curl -X POST "<span class="base"></span>/groups/{id}/messages" \
   -H "X-User-Id: bob" \
   -H "Content-Type: application/json" \
   -d '{"body":"Hello!"}'</pre>
 
-      <h3>List messages (with pagination)</h3>
-      <pre>curl -X GET "<span class="base"></span>/groups/{id}/messages?limit=50&amp;offset=0" \
+      <h3>List messages older than message 42</h3>
+      <pre>curl "<span class="base"></span>/groups/{id}/messages?limit=50&amp;before_id=42" \
   -H "X-User-Id: bob"</pre>
     </section>
-
-    <p><a href="/chat" class="cta">Open Chat (web UI)</a></p>
-  </div>
+  </main>
 
   <script>
     const base = window.location.origin;
-    document.getElementById('baseUrl').textContent = 'Base URL: ' + base;
-    document.querySelectorAll('.examples .base').forEach(el => { el.textContent = base; });
+    document.getElementById('baseUrl').textContent = base;
+    document.querySelectorAll('.base').forEach(el => { el.textContent = base; });
 
-    const tryGroupsBtn = document.getElementById('tryGroupsBtn');
-    const apiResult    = document.getElementById('apiResult');
+    const apiResult = document.getElementById('apiResult');
 
-    tryGroupsBtn.addEventListener('click', async () => {
+    document.getElementById('tryGroupsBtn').addEventListener('click', async () => {
+      apiResult.hidden = false;
       apiResult.textContent = 'Loading…';
-      apiResult.classList.remove('err', 'empty');
+      apiResult.classList.remove('err');
       try {
         const r    = await fetch('/groups');
         const data = await r.json().catch(() => ({}));
-        if (!r.ok) {
-          apiResult.textContent = r.status + ' ' + (data.error || r.statusText);
-          apiResult.classList.add('err');
-        } else {
-          apiResult.textContent = JSON.stringify(data, null, 2);
-        }
-        apiResult.classList.remove('empty');
+        if (!r.ok) throw new Error(`${r.status} ${data.error || r.statusText}`);
+        apiResult.textContent = JSON.stringify(data, null, 2);
       } catch (e) {
-        apiResult.textContent = 'Error: ' + e.message;
+        apiResult.textContent = `Error: ${e.message}`;
         apiResult.classList.add('err');
       }
     });
