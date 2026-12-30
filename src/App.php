@@ -27,7 +27,7 @@ final class App
         $app->addBodyParsingMiddleware();
         // ── Error handling ───────────────────────────────────────────────────────
         // Custom handler ensures every error response is JSON, never HTML.
-        $displayErrors   = (bool) (getenv('APP_DEBUG') ?: true);
+        $displayErrors   = filter_var(getenv('APP_DEBUG'), FILTER_VALIDATE_BOOLEAN);
         $errorMiddleware = $app->addErrorMiddleware($displayErrors, true, true);
         $errorMiddleware->setDefaultErrorHandler(new JsonErrorHandler($displayErrors));
 

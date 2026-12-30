@@ -29,6 +29,7 @@ final class GroupsController
         $body = $request->getParsedBody() ?? [];
 
         $v = Validator::make($body)
+            ->string('name')
             ->required('name')
             ->maxLength('name', 200);
 
@@ -77,6 +78,7 @@ final class GroupsController
         $parsed = $request->getParsedBody() ?? [];
 
         $v = Validator::make($parsed)
+            ->string('body')
             ->required('body')
             ->maxLength('body', 4000);
 

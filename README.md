@@ -3,6 +3,10 @@
 RESTful JSON API for a simple chat application: create groups, join groups, send and list messages.
 Built with **PHP 8.1+**, **Slim 4**, and **SQLite**.
 
+![Chat screen with two groups and a short conversation](docs/screenshot.png)
+
+This is a learning project: `X-User-Id` only names the user, it is not a real login.
+
 ## Requirements
 
 - PHP 8.1+
@@ -24,7 +28,7 @@ php -S localhost:8080 -t public public/router.php
 - `http://localhost:8080/health` — health check (JSON)
 - `http://localhost:8080/chat` — web UI (create groups, join, send messages, polling every 5s)
 
-Set `APP_DEBUG=false` in production to hide exception details from error responses.
+Exception details are hidden from error responses by default. Set `APP_DEBUG=true` during development to see them.
 
 ## API reference
 
@@ -108,14 +112,14 @@ Tests use an in-memory SQLite database (`CHAT_DB_DSN=sqlite::memory:` in `phpuni
 │   │   ├── GroupService.php           # Throws typed exceptions (no null/false returns)
 │   │   └── MessageService.php
 │   └── Validation/
-│       └── Validator.php              # Fluent input validator (required, maxLength, minLength)
+│       └── Validator.php              # Fluent input validator (string, required, maxLength, minLength)
 ├── data/
 │   ├── schema.sql         # Table definitions + indexes
 │   └── chat.sqlite        # Created automatically on first run (git-ignored)
 └── tests/
     ├── bootstrap.php
     ├── HealthTest.php
-    ├── GroupsApiTest.php  # 13 integration tests: auth, CRUD, membership, edge cases
+    ├── GroupsApiTest.php  # 18 integration tests: auth, CRUD, membership, edge cases
     └── ValidatorTest.php  # 10 unit tests for the Validator class
 ```
 

@@ -169,6 +169,7 @@
       display: none;
     }
     .error-toast.show { display: block; }
+    .group-card .name, .chat-header, .msg { overflow-wrap: anywhere; }
     .messages-loading { color: var(--muted); font-size: 0.9rem; padding: 1rem; text-align: center; }
   </style>
 </head>
@@ -251,7 +252,8 @@
     function escapeHtml(s) {
       const d = document.createElement('div');
       d.textContent = s;
-      return d.innerHTML;
+      // innerHTML leaves quotes alone; escape them so the result is also safe inside attributes.
+      return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
     // ── API calls ─────────────────────────────────────────────────────────────
@@ -394,6 +396,8 @@
       const text = messageInputEl.value.trim();
       if (!text || selectedGroupId === null || !getUserId()) return;
 
+      const groupId         = selectedGroupId;
+      const mySession       = activeSessionId;
       messageInputEl.value  = '';
       sendBtn.disabled      = true;
       const optimisticId    = `opt-${Date.now()}`;
@@ -408,9 +412,10 @@
       messagesEl.scrollTop = messagesEl.scrollHeight;
 
       try {
-        await postMessage(selectedGroupId, text);
-        const list = await fetchMessages(selectedGroupId);
-        renderMessages(list);
+        await postMessage(groupId, text);
+        const list = await fetchMessages(groupId);
+        // Guard: the user may have switched groups while the message was being sent.
+        if (activeSessionId === mySession) renderMessages(list);
       } catch (e) {
         // Remove only the specific optimistic message that failed.
         const optimistic = messagesEl.querySelector(`[data-optimistic="${optimisticId}"]`);
@@ -435,6 +440,8 @@
       localStorage.setItem('chatUserId', name);
       // Re-render group list to show/hide the "set your name" hint.
       renderGroups(cachedGroups);
+      // Reopen the current group so the new user joins it and sees their own messages.
+      if (selectedGroupId !== null) selectGroup(selectedGroupId, currentGroupName);
     });
 
     // ── Create group ──────────────────────────────────────────────────────────
